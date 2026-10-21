@@ -1,0 +1,21 @@
+city,state,lat,lon,airport_iata,station_code,aliases
+Mumbai,Maharashtra,19.08,72.88,BOM,CSMT,bombay|navi mumbai|thane
+Delhi,Delhi,28.61,77.21,DEL,NDLS,new delhi|gurgaon|gurugram|noida|ncr
+Bengaluru,Karnataka,12.97,77.59,BLR,SBC,bangalore|blr
+Chennai,Tamil Nadu,13.08,80.27,MAA,MAS,madras
+Hyderabad,Telangana,17.39,78.49,HYD,SC,secunderabad|cyberabad
+Kolkata,West Bengal,22.57,88.36,CCU,HWH,calcutta|howrah
+Pune,Maharashtra,18.52,73.86,PNQ,PUNE,poona|pimpri|chinchwad
+Ahmedabad,Gujarat,23.02,72.57,AMD,ADI,gandhinagar|amdavad
+Jaipur,Rajasthan,26.91,75.79,JAI,JP,
+Lucknow,Uttar Pradesh,26.85,80.95,LKO,LKO,
+Chandigarh,Chandigarh,30.73,76.78,IXC,CDG,mohali|panchkula
+Kochi,Kerala,9.93,76.27,COK,ERS,cochin|ernakulam
+Bhopal,Madhya Pradesh,23.26,77.41,BHO,BPL,
+Indore,Madhya Pradesh,22.72,75.86,IDR,INDB,
+Nagpur,Maharashtra,21.15,79.09,NAG,NGP,
+Guwahati,Assam,26.14,91.74,GAU,GHY,
+Patna,Bihar,25.59,85.14,PAT,PNBE,
+Bhubaneswar,Odisha,20.30,85.82,BBI,BBS,cuttack
+Coimbatore,Tamil Nadu,11.02,76.96,CJB,CBE,
+Visakhapatnam,Andhra Pradesh,17.69,83.22,VTZ,VSKP,vizag|vishakhapatnam

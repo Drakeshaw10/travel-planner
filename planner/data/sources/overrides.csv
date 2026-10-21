@@ -1,0 +1,33 @@
+id,column,value,reason
+havelock,road_access,false,Island: no road from the mainland; reached by ferry from Port Blair
+alappuzha,settings+,backwaters,Hub of the Kerala backwaters; maps have no category for backwaters
+kumarakom,settings+,backwaters,On Vembanad Lake in the Kerala backwaters; maps have no category for backwaters
+kasol,lat,32.010,Wikipedia's Kasol article has no coordinates; village centre on the Parvati river (OpenStreetMap)
+kasol,lon,77.315,Wikipedia's Kasol article has no coordinates; village centre on the Parvati river (OpenStreetMap)
+rann-of-kutch,lat,23.758,"Wikipedia's point is mid salt marsh (every map count 0); use Dhordo, the White Rann village where visitors stay (Geoapify geocoder)"
+rann-of-kutch,lon,69.511,"Wikipedia's point is mid salt marsh (every map count 0); use Dhordo, the White Rann village where visitors stay (Geoapify geocoder)"
+rann-of-kutch,settings+,desert,"Salt desert; ERA5 rain for 2020-2024 is above the 400 mm rule, but the Rann is barren salt flat"
+jim-corbett,settings+,forest,The point is inside the national park; OpenStreetMap draws it as one protected area rather than many forests
+kaziranga,settings+,forest,The point is inside the national park; OpenStreetMap draws it as one protected area rather than many forests
+khajuraho,settings+,heritage,UNESCO World Heritage temple group; OpenStreetMap tags the temples as places of worship rather than heritage
+amritsar,settings+,city|heritage,"A city of over a million (Golden Temple, Jallianwala Bagh, Gobindgarh Fort); OpenStreetMap is sparse here (60 restaurants within 10 km)"
+darjeeling,station_code,NJP,New Jalpaiguri is where long-distance trains for Darjeeling stop; the rule picks Siliguri Jn (38 km) with fewer trains
+varanasi,station_code,BSB,Varanasi Jn is the main station (211 stopping trains); the rule picks Varanasi City because it is 1 km nearer
+khajuraho,station_code,KURJ,"Khajuraho has its own station with direct trains from Delhi; it has fewer than the rule's 10 trains, so the rule picks Mahoba 51 km away"
+mahabaleshwar,station_code,STR,"Satara is the usual railhead for Mahabaleshwar; the rule picks Khed, on the Konkan side of the ghats"
+kaziranga,airport_iata,JRH,"Jorhat is the practical airport; the nearest, Itanagar, is across the Brahmaputra"
+north-goa,crowd_level,5,"Page views are for the district article (16k a year), not Goa itself; North Goa's beaches are among India's busiest"
+south-goa,crowd_level,4,"Page views are for the district article (24k a year), not Goa itself; quieter than North Goa but still busy"
+coorg,crowd_level,3,Page views are for the Madikeri town article; Coorg is a popular weekend trip from Bengaluru and Mysuru
+kumarakom,settings-,beach,On Vembanad Lake: the map's beaches are lakeside spots and there is no sea beach
+varanasi,settings+,heritage,"One of the world's oldest living cities (ghats, temples, Sarnath nearby); OpenStreetMap names only 3 historic sites within 15 km"
+kumarakom,settings-,heritage,"The named historic buildings are working mosques, temples and old family homes, not sights"
+varkala,settings-,heritage,"Of its 5 named historic places, 2 are mislabelled (a childcare centre and a shop); a beach town, not a heritage trip"
+mcleodganj,settings-,city,A hill town of cafés: its 151 restaurants within 10 km include Dharamshala's
+amritsar,moods+,spiritual,"Home of the Golden Temple, Sikhism's holiest site; Wikipedia's opening paragraph doesn't say so"
+mcleodganj,moods+,spiritual,"Seat of the Dalai Lama and the Tibetan government-in-exile, with Tsuglagkhang temple; Wikipedia's opening paragraph doesn't say so"
+leh,moods+,spiritual,"Buddhist monasteries (Thiksey, Hemis, Shey) are a main reason to visit; Wikipedia's opening paragraph doesn't say so"
+rishikesh,moods+,adventurous,"India's white-water rafting centre on the Ganges, plus bungee jumping; Wikipedia's opening paragraph doesn't say so"
+havelock,moods+,adventurous,"Scuba diving and snorkelling are a main reason to visit; Wikipedia's opening paragraph doesn't say so"
+gangtok,best_months,3|4|5|10|11|12,"The weather grid cell (~25 km) averages in the wetter slopes: it gives 270-580 mm for Mar-May and Oct, so only Nov-Dec passed; these are Sikkim's usual seasons"
+udaipur,moods+,romantic,"The ""City of Lakes"": lake palaces and boat rides make it a classic couples trip, which the setting rules can't see"

@@ -1850,7 +1850,9 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "httpx" },
     { name = "pytest" },
+    { name = "truststore" },
 ]
 
 [package.metadata]
@@ -1863,7 +1865,11 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pytest", specifier = ">=9.1.1" }]
+dev = [
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "pytest", specifier = ">=9.1.1" },
+    { name = "truststore", specifier = ">=0.10.4" },
+]
 
 [[package]]
 name = "truststore"

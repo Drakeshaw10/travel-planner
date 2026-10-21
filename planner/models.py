@@ -13,7 +13,7 @@ See planner/graph/state.py for why.
 from datetime import date
 from typing import ClassVar, Literal, Self, get_args
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 # --- Fixed tag vocabulary ----------------------------------------------------
 # The profiler may only use these tags, and destinations.csv will tag places
@@ -139,3 +139,80 @@ class TripInputs(Extracted):
     def travellers(self) -> int:
         """Everyone travelling, for per-person costs. Unknown children count as 0."""
         return (self.adults or 0) + (self.children or 0)
+
+
+# --- Reference data rows (planner/data/*.csv) ----------------------------------
+# Unlike Preferences/TripInputs, these are *strict*: the data is written by hand,
+# so an unknown tag or a bad number is a typo to fix, not LLM noise to drop.
+# Validation errors name the field, and tests/test_reference_data.py checks
+# every row.
+
+def _split_list(value):
+    """CSV cells hold lists as "a|b|c"; an empty cell is an empty list."""
+    if isinstance(value, str):
+        return [part.strip() for part in value.split("|") if part.strip()]
+    return value
+
+
+class Destination(BaseModel):
+    """One row of destinations.csv (see planner/data/README.md for each column)."""
+
+    id: str = Field(pattern=r"^[a-z0-9]+(-[a-z0-9]+)*$")
+    name: str = Field(min_length=1)
+    state: str = Field(min_length=1)
+    lat: float = Field(ge=6, le=37)    # India's bounding box, to catch swapped lat/lon
+    lon: float = Field(ge=68, le=98)
+    settings: list[Setting] = Field(min_length=1)
+    moods: list[Mood] = Field(min_length=1)
+    interests: list[Interest] = Field(min_length=1)
+    tags_avoid: list[Avoid] = []
+    best_months: list[int] = Field(min_length=1)
+    crowd_level: int = Field(ge=1, le=5)
+    airport_iata: str = Field(pattern=r"^[A-Z]{3}$")
+    station_code: str | None = Field(None, pattern=r"^[A-Z]{2,5}$")
+    road_access: bool
+    hotel_budget_inr: int = Field(gt=0)
+    hotel_mid_inr: int = Field(gt=0)
+    hotel_upscale_inr: int = Field(gt=0)
+    daily_spend_inr: int = Field(gt=0)
+    updated_on: date
+
+    @field_validator("settings", "moods", "interests", "tags_avoid", "best_months", mode="before")
+    @classmethod
+    def _lists(cls, value):
+        return _split_list(value)
+
+    @field_validator("station_code", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value):
+        return value or None
+
+    @field_validator("best_months")
+    @classmethod
+    def _months(cls, value: list[int]) -> list[int]:
+        if any(m < 1 or m > 12 for m in value) or len(set(value)) != len(value):
+            raise ValueError("best_months must be distinct months from 1 to 12")
+        return value
+
+    @model_validator(mode="after")
+    def _bands_in_order(self) -> Self:
+        if not self.hotel_budget_inr < self.hotel_mid_inr < self.hotel_upscale_inr:
+            raise ValueError("hotel bands must rise: budget < mid < upscale")
+        return self
+
+
+class Origin(BaseModel):
+    """One row of origins.csv: a city users travel from."""
+
+    city: str = Field(min_length=1)
+    state: str = Field(min_length=1)
+    lat: float = Field(ge=6, le=37)
+    lon: float = Field(ge=68, le=98)
+    airport_iata: str = Field(pattern=r"^[A-Z]{3}$")
+    station_code: str = Field(pattern=r"^[A-Z]{2,5}$")
+    aliases: list[str] = []
+
+    @field_validator("aliases", mode="before")
+    @classmethod
+    def _lists(cls, value):
+        return [a.lower() for a in _split_list(value)]

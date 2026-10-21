@@ -5,3 +5,6 @@ __pycache__/
 # Local model weights: multi-GB binaries, never commit
 *.gguf
 models/
+
+# Data build: raw API responses (rebuildable; may contain third-party data)
+planner/data/sources/cache/
