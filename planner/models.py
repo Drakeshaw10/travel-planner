@@ -230,6 +230,24 @@ class Origin(BaseModel):
         return [a.lower() for a in _split_list(value)]
 
 
+class Reason(BaseModel):
+    """One line on why a shortlisted place suits this user. Written by the LLM."""
+
+    dest_id: str
+    reason: str
+
+
+class ShortlistReasons(BaseModel):
+    """What the shortlist node asks the LLM for: one reason per candidate, in one call.
+
+    Like Preferences and TripInputs this is untrusted LLM output. The node keeps
+    only reasons whose dest_id is on the shortlist, trims long ones, and writes
+    its own for any the model left out (planner/graph/nodes/shortlist.py).
+    """
+
+    reasons: list[Reason] = []
+
+
 class Candidate(BaseModel):
     """One destination on the shortlist (LLD.md "State").
 

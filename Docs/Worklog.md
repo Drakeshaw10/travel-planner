@@ -23,14 +23,14 @@ _Last updated: 2026-10-22_
 
 | Item | State |
 | --- | --- |
-| Phase | Phase 4 (destination shortlist): Steps 1–5 done and committed (2026-10-22), including last-leg road distances and the tie-break; next is Step 6 (shortlist and pick). Phases 0–3 done |
+| Phase | Phase 4 (destination shortlist): Steps 1–5 done and committed; **Step 6 (shortlist reasons, Pick, cards) written, uncommitted** (2026-10-22). Phases 0–3 done |
 | Branches | Work happens on `dev`; `main` deploys to Streamlit Cloud on push. `dev` = `origin/dev` = `6be68ab`; `main` = `origin/main` = `bf58edf` |
-| Last commit | Phase 4 Step 5 commit on `dev` (2026-10-22), after `f19a908`, `58509e4`, `7361e40`, `98395b9` (Steps 4 to 1). None pushed; `dev` is 5 ahead of `origin/dev` |
-| Uncommitted | None |
+| Last commit | `6643cf4` "Phase 4 step 5: scorer and feasibility nodes, last-leg pricing" on `dev` (2026-10-22), after `f19a908`, `58509e4`, `7361e40`, `98395b9` (Steps 4 to 1). None pushed; `dev` is 5 ahead of `origin/dev` |
+| Uncommitted | Step 6: `planner/graph/nodes/shortlist.py`, `ui/__init__.py`, `ui/shortlist.py`, `tests/test_shortlist.py` (new); `planner/models.py`, `planner/graph/nodes/chat.py`, `planner/graph/build.py`, `app.py`, `tests/fakes.py`, `tests/test_app.py`, `Docs/LLD.md`, `Docs/HLD.md`, this file |
 | Python | 3.12.15 in `.venv` (managed by uv); `requires-python >= 3.12` |
 | Dev packages | pytest 9.1.1, httpx, truststore (`[dependency-groups] dev`) |
 | Key packages | langgraph 1.2.14, langgraph-checkpoint 4.2.0, langgraph-checkpoint-postgres 3.1.2, langchain-core 1.6.6, langchain-openai 1.6.7, streamlit 1.65.0, psycopg 3.3.6, psycopg-pool 3.3.3 |
-| Tests | 223 pass + 4 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model) |
+| Tests | 240 pass + 4 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model) |
 | LLM | Gemini through its OpenAI-compatible endpoint. **Paid API key since 2026-10-21**; dev still uses `gemini-3.5-flash-lite` only |
 | Database | Neon, pooled endpoint. Local `DATABASE_URL` points at the Neon `dev` branch (new password pasted by the user 2026-10-22). `dev` has the checkpoint tables plus `destinations` (40 rows, with `airport_road_km`/`station_road_km` since 2026-10-22) and `origins` (20 rows); Neon `main` doesn't have them yet |
 | Secrets present locally | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `SERPAPI_KEY`, `OPENTRIPMAP_KEY`, `GEOAPIFY_KEY`, `DATABASE_URL` in `.streamlit/secrets.toml` (gitignored) |
@@ -45,7 +45,7 @@ The design docs name phases but don't list them all. This table is what can be r
 | 1 | `planner/llm.py` on the HF router with the LLD limits; `app.py` streaming chat sending the last 20 messages; error message and retype on failure; secrets `HF_TOKEN`, `LLM_BASE_URL`, `LLM_MODEL` | Done and committed 2026-10-07 |
 | 2 | LangGraph engine (`graph/state.py`, `graph/build.py`, `nodes/chat.py`, `nodes/orchestrator.py`), `planner/db.py` checkpointer on Neon, trip id in URL, Retry button, AppTest | Done, committed and pushed on `dev` 2026-10-07. Walkthrough: [Phase2-Guide.md](Phase2-Guide.md) |
 | 3 | Profiler and constraints agents, `planner/models.py` (`Preferences`, `TripInputs`); named Phase 3 by the user. Written by Claude at the user's request (Step 1 onward) | Done, committed `81ddea4` (plus `45c8aed`, `6be68ab`) |
-| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Steps 1–5 done and committed (2026-10-21/22); Steps 6–7 not started |
+| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Steps 1–5 done and committed (2026-10-21/22); Step 6 written 2026-10-22 (uncommitted); Step 7 not started |
 | 5 | Not defined in the docs | — |
 | 6 | Live tools: SerpApi flights and hotels, OpenTripMap and Geoapify places | Not started |
 
@@ -1594,3 +1594,42 @@ The user: "go with the cheaper floor tie-break, then commit".
 **Next steps**
 1. Step 6: `shortlist` node (one LLM call for every reason), `pick` node (interrupt), shortlist cards in the UI.
 2. Before Phase 4 reaches `main`: load Neon **main**.
+
+---
+## 2026-10-22: Phase 4 Step 6, shortlist reasons, Pick and the cards (written by Claude)
+
+**Goal**
+The user: "move on to step 6". The `shortlist` node (one LLM call for every reason), picking a place, shortlist cards in the UI, and "Change trip details" refreshing the shortlist.
+
+**Changes**
+- `planner/models.py`: `Reason` (`dest_id`, `reason`) and `ShortlistReasons` (`reasons: list[Reason] = []`), the LLM output shape.
+- `planner/graph/nodes/shortlist.py` (new): `make_shortlist(llm, destinations)`. One `with_structured_output(ShortlistReasons, method="json_schema", include_raw=True)` call through the shared `extract()` (one retry on a bad answer). The prompt gives the preferences and each place's id, name, state and tags, and says **never mention prices, costs, hotels or dates**. Reasons are matched by `dest_id`: unknown ids are ignored, missing or blank ones get `fallback_reason()` (built from the matching tags), long ones are trimmed to 180 characters at a word. Order, scores and prices are never touched. Also returns `selected: None`, so a new shortlist clears an earlier pick.
+- `planner/graph/nodes/chat.py`:
+  - `wait_for_user` accepts `{"action": "pick", "dest_id": ...}` (`PICK`): only in the selection phase and only for a place on the current shortlist (else `ValueError`, like any bad resume value). It sets `selected`, `phase="planning"`, and adds "Let's go with X." (`pick_text()`) as the user's message.
+  - `build_prompt`: in the selection phase with candidates, the model gets each name and reason, introduces the shortlist (or answers a question about it), may talk about these places only, and doesn't state prices. In the planning phase it names the picked place (`picked_candidate()`) and says the day-by-day plan is the next step, without inventing one.
+- `planner/graph/build.py`: the `shortlist` node; `AFTER_FEASIBILITY_MAP["shortlist"] = "shortlist"`; edge shortlist → chat.
+- `ui/shortlist.py` (new, with `ui/__init__.py`): `render(candidates)` draws a bordered card per place (name, reason, "About Rs floor – Rs typical for the whole trip (estimate, budget to mid-range)", and a "Pick <name>" button) and returns the clicked one; `format_inr()` uses Indian digit grouping (Rs 1,23,456).
+- `app.py`: while paused in the selection phase with candidates, draws the cards above the controls; a Pick click shows the user's message and resumes with the pick action, then reruns. The chat input and "Change trip details" stay available.
+- `tests/fakes.py`: `FakeChat` answers a `ShortlistReasons` request from the queue only when one is next, otherwise with an empty one, because constraints and shortlist now both use structured output on the same turn. Profiler and constraints keep the strict "wrong model queued" check.
+- `tests/test_shortlist.py` (new, 16 tests) and `tests/test_app.py` (+1, cards and Pick in the real app).
+- `Docs/LLD.md`: node table (shortlist; pick handled in `wait_for_user`), a note on the picking design, the edge list. **Also fixed my Step 5 note, which had been inserted in the middle of the node table and broke it.** `Docs/HLD.md` flow 2, step 3.
+
+**Decisions**
+- **No separate `pick` node** (LLD.md had one with its own interrupt). The pick is a button action handled in `wait_for_user`, like "Change trip details". One waiting point means the user can type a question or change the trip while the cards are showing; with a pick interrupt, typed text would have had nowhere to go. The reasons call still never repeats, because the shortlist node is not where the graph waits.
+- **The model only writes the words.** Places, order and prices come from Python; a reason the model leaves out is written from the tags instead of failing the shortlist.
+- **Cards are drawn from the saved state**, not from an interrupt payload, so they survive a page reload and stay while the user chats.
+- Until the planning nodes exist, a pick goes to `chat`, which says the plan is the next step.
+
+**Verification**
+- `uv run pytest -q tests/test_shortlist.py` gave 16 passed; `tests/test_app.py` gave 11 passed (the new test reaches the shortlist from Delhi, sees at most 5 Pick buttons and estimate captions, picks one, and the cards go while "Change trip details" stays).
+- The graph test runs: complete trip, then `constraints, scorer, feasibility, shortlist, chat`; Pick, then `wait_for_user, chat` with `phase=planning`; Change trip details plus "make it 3 nights" gives a fresh shortlist with `selected=None`.
+- `uv run pytest -q`: **240 passed, 4 skipped**.
+- **No live LLM call was made**: the reasons prompt hasn't been tried on `gemini-3.5-flash-lite` yet. That is Step 7's integration run.
+
+**Issues found**
+- None new.
+
+**Next steps**
+1. Commit Step 6 when the user agrees.
+2. Step 7: integration run with the real model (shortlist reasons on flash-lite; tell the user first), and a browser check of the cards.
+3. Before Phase 4 reaches `main`: load Neon **main**.

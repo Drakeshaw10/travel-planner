@@ -145,16 +145,16 @@ Thirteen nodes; only `chat` and `writer` stream text to the user, so `app.py` fi
 | `chat` | `phase`, `preferences`, `trip.missing()`, `trip_problems`, `trip_edit_turn`, `shortfall` | the next question as an `AIMessage` | LLM | streamed reply, one question at a time; instructions built per turn by `build_prompt()` |
 | `scorer` | `preferences`, `trip.start_date`, `destinations` table | top 10 `candidates`, plus any tied with the 10th | `scoring.rank()` | none |
 | `feasibility` | `candidates`, `trip`, `origins` table | top 5 that fit the budget (best score first, equal scores cheapest floor first), each with `floor_inr` and `typical_inr`; if none fits, `candidates=[]`, `phase=constraints` and `shortfall` (the cheapest floor, for chat to explain) | `pricing.estimate()` | none |
-
-The scorer and feasibility nodes get the `destinations` and `origins` rows through functions passed to `build_graph()`. `app.py` passes Neon readers (`planner/db.py`, cached for an hour; an empty table raises instead of giving an empty shortlist); tests use the defaults, which read the same rows from the CSVs.
-| `shortlist` | `candidates`, `preferences` | `reason` per candidate | LLM | one structured call for all reasons |
-| `pick` | `candidates` | `selected`, `phase=planning` | `interrupt({"type": "shortlist", "candidates": [...]})` | none |
+| `shortlist` | `candidates`, `preferences`, `destinations` table | `reason` per candidate (missing or unknown ones replaced by a reason built from the matching tags), `selected=None` | LLM | one structured call for all reasons (`ShortlistReasons`) |
+| (pick) | the Pick button's `{"action": "pick", "dest_id"}`, handled in `wait_for_user` | `selected`, `phase=planning`, "Let's go with X." as the user's message | `interrupt("waiting_for_user")` | none |
 | `logistics` | `trip`, `selected`, `budget_feedback` | `transport`, `stays` | flights, hotels, trains tools | none |
 | `experience` | `selected`, `trip`, `preferences`, `budget_feedback` | `activities`, `weather` | places, weather tools, entry fees | ranks attractions against interests |
 | `budget` | `transport`, `stays`, `activities`, `trip` | `total_inr`, `budget_attempts`, `budget_target`, `budget_feedback`, `validation_status` | `pricing.daily_spend_items()` | none |
 | `writer` | everything above | `itinerary_md`, `phase=done` | LLM | streamed day-by-day plan; prices come from state, never from the model |
 
-`pick` is its own node because a resumed node re-runs from its first line, which would repeat the reasons call. Its interrupt carries the candidates as data; `ui/shortlist.py` draws a card per candidate and resumes the graph with `Command(resume=dest_id)` when one is picked.
+The scorer, feasibility and shortlist nodes get the `destinations` and `origins` rows through functions passed to `build_graph()`. `app.py` passes Neon readers (`planner/db.py`, cached for an hour; an empty table raises instead of giving an empty shortlist); tests use the defaults, which read the same rows from the CSVs.
+
+**Picking (changed in Phase 4 Step 6).** The first design had a separate `pick` node pausing with `interrupt({"type": "shortlist", ...})`. Instead, `shortlist` goes to `chat`, which introduces the places, and the graph waits in `wait_for_user` as on every turn. While `phase == "selection"`, `app.py` draws a card per candidate from the saved state (`ui/shortlist.py`); a Pick button resumes with `{"action": "pick", "dest_id": ...}`, which `wait_for_user` accepts only for a place on the current shortlist. With one waiting point the user can also type a question about the places or click "Change trip details" while the cards are showing, which a separate pick interrupt would not allow. The reasons call still never repeats, because the shortlist node is not where the graph waits. After a pick, `route()` sends planning-phase turns to `chat` until the planning nodes exist; then the pick should lead to `logistics` and `experience`.
 
 ## Routing rules
 
@@ -193,9 +193,9 @@ g.add_conditional_edges("constraints", after_constraints)
 g.add_edge("chat", "wait_for_user")
 g.add_edge("scorer", "feasibility")
 g.add_conditional_edges("feasibility", after_feasibility)
-g.add_edge("shortlist", "pick")
-g.add_edge("pick", "logistics")        # these two run in parallel
-g.add_edge("pick", "experience")
+g.add_edge("shortlist", "chat")        # the pick arrives later, at wait_for_user
+# Planning (not built yet): after a pick, route() sends the planning phase to
+# logistics and experience, which run in parallel.
 g.add_edge("logistics", "budget")      # two plain edges, not a list:
 g.add_edge("experience", "budget")     # budget also re-runs after one side alone
 g.add_conditional_edges("budget", after_budget)

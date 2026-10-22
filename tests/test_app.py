@@ -204,3 +204,32 @@ def test_daily_quota_error_shows_the_friendly_message(monkeypatch):
     assert "IST" in at.error[0].value
     assert "googleapis" not in at.error[0].value and "quotaId" not in at.error[0].value
     assert any(b.label == "Retry" for b in at.button)  # it will work after the reset
+
+
+def test_shortlist_cards_appear_and_pick_works(monkeypatch):
+    from datetime import date
+
+    from planner.models import Preferences, TripInputs
+
+    prefs = Preferences(settings=["hills"], moods=["calm"], interests=["trekking"], pace="slow")
+    trip = TripInputs(origin_city="Delhi", start_date=date(2030, 11, 20), nights=4,
+                      adults=2, budget_inr=40000, modes=["train", "bus"])
+    use_model(monkeypatch, FakeChat(responses=["ok"], extractions=[prefs, trip]))
+    at = open_app()
+    at.chat_input[0].set_value("calm hills, trekking, slow").run()
+    assert not [b for b in at.button if b.label.startswith("Pick ")]   # no shortlist yet
+
+    at.chat_input[0].set_value("Delhi, 20 Nov 2030, 4 nights, 2 adults, 40k, train or bus").run()
+    picks = [b for b in at.button if b.label.startswith("Pick ")]
+    assert not at.exception and 0 < len(picks) <= 5
+    assert any("estimate" in c.value for c in at.caption)
+    assert len(at.chat_input) == 1   # the user can still ask about the places
+
+    name = picks[0].label.removeprefix("Pick ")
+    picks[0].click().run()
+
+    assert not at.exception
+    texts = [m.markdown[0].value for m in at.chat_message]
+    assert f"Let's go with {name}." in texts
+    assert not [b for b in at.button if b.label.startswith("Pick ")]   # cards gone after picking
+    assert _buttons(at, "✏️ Change trip details")                      # the trip can still change

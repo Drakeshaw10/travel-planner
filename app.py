@@ -15,9 +15,10 @@ from langgraph.types import Command
 
 from planner.db import get_checkpointer, load_destinations, load_origins
 from planner.graph.build import STREAMING_NODES, build_graph
-from planner.graph.nodes.chat import CHANGE_DETAILS, CHANGE_DETAILS_TEXT
+from planner.graph.nodes.chat import CHANGE_DETAILS, CHANGE_DETAILS_TEXT, PICK, pick_text
 from planner.llm_errors import user_message
 from planner.llm import get_llm
+from ui import shortlist
 
 # Errors are logged in full for the developer (Streamlit Cloud shows these in
 # "Manage app" -> logs) and shown to the user as a short, friendly message.
@@ -134,9 +135,23 @@ for msg in snapshot.values.get("messages", []):
 #   (a node raised). Typing now would have nothing to resume, so offer Retry.
 # - neither: nothing to do (cannot happen in Phase 2, the loop never ends).
 if snapshot.interrupts:
+    # The shortlist cards, while the user is choosing. Drawn from the saved
+    # state, so they stay on screen while the user chats about them.
+    picked = None
+    if snapshot.values.get("phase") == "selection" and snapshot.values.get("candidates"):
+        picked = shortlist.render(snapshot.values["candidates"])
+
+    if picked:
+        st.session_state.pop("last_error", None)
+        with st.chat_message("user"):
+            st.markdown(pick_text(picked["name"]))
+        # Like "Change trip details": a button resumes the graph with an
+        # action instead of text, and wait_for_user records the choice.
+        run_turn(graph, Command(resume={"action": PICK, "dest_id": picked["dest_id"]}), config)
+        st.rerun()
     # Once the trip details are complete, offer a way back to edit them.
     # Without this, every later message goes to chat and the trip can't change.
-    if snapshot.values.get("phase") in EDITABLE_PHASES and st.button("✏️ Change trip details"):
+    elif snapshot.values.get("phase") in EDITABLE_PHASES and st.button("✏️ Change trip details"):
         st.session_state.pop("last_error", None)
         with st.chat_message("user"):
             st.markdown(CHANGE_DETAILS_TEXT)

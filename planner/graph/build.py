@@ -19,6 +19,7 @@ from planner.graph.nodes.feasibility import make_feasibility
 from planner.graph.nodes.orchestrator import after_constraints, after_feasibility, route
 from planner.graph.nodes.profiler import make_profiler
 from planner.graph.nodes.scorer import make_scorer
+from planner.graph.nodes.shortlist import make_shortlist
 from planner.graph.state import TravelState
 from planner.models import Destination, Origin
 
@@ -40,7 +41,7 @@ AFTER_CONSTRAINTS_MAP = {
     "chat": "chat",
 }
 AFTER_FEASIBILITY_MAP = {
-    "shortlist": "chat",  # Phase 4 Step 6: "shortlist"
+    "shortlist": "shortlist",
     "chat": "chat",
 }
 
@@ -71,10 +72,13 @@ def build_graph(
     g.add_node("chat", make_chat(llm, today=today))
     g.add_node("scorer", make_scorer(destinations))
     g.add_node("feasibility", make_feasibility(destinations, origins))
+    g.add_node("shortlist", make_shortlist(llm, destinations))
 
     # START -> greet -> wait_for_user -(route)-> profiler | constraints | chat
     # profiler -> chat;  constraints -(after_constraints)-> scorer | chat
-    # scorer -> feasibility -(after_feasibility)-> chat (Step 6: shortlist | chat)
+    # scorer -> feasibility -(after_feasibility)-> shortlist | chat;  shortlist -> chat
+    # The user picks from the shortlist at wait_for_user (a Pick button), not
+    # in a separate `pick` node as LLD.md has it: see PICK in nodes/chat.py.
     # chat -> wait_for_user. Every run stops at the interrupt in wait_for_user.
     g.add_edge(START, "greet")
     g.add_edge("greet", "wait_for_user")
@@ -83,6 +87,7 @@ def build_graph(
     g.add_conditional_edges("constraints", after_constraints, AFTER_CONSTRAINTS_MAP)
     g.add_edge("scorer", "feasibility")
     g.add_conditional_edges("feasibility", after_feasibility, AFTER_FEASIBILITY_MAP)
+    g.add_edge("shortlist", "chat")
     g.add_edge("chat", "wait_for_user")
 
     # Compiling with a checkpointer is what makes the graph durable: state is

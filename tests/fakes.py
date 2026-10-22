@@ -3,6 +3,8 @@
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.runnables import RunnableLambda
 
+from planner.models import ShortlistReasons
+
 
 class FakeChat(FakeListChatModel):
     """A fake model for the whole graph: chat replies *and* structured output.
@@ -14,15 +16,21 @@ class FakeChat(FakeListChatModel):
       an empty `Schema()`, i.e. "the user said nothing new", so tests that only
       care about chat need no extractions at all.
 
-    Why the queue is shared: each user turn runs at most one extracting node,
-    so the order of `extractions` is simply the order of user turns.
+    Why the queue is shared: each user turn runs at most one extracting node
+    (profiler or constraints), so the order of `extractions` is simply the
+    order of user turns. The shortlist node also asks for structured output,
+    on the same turn as constraints; it takes from the queue only when a
+    ShortlistReasons is next, and otherwise gets an empty one (so the node
+    writes its fallback reasons). Tests that don't care about reasons then
+    need no change.
     """
 
     extractions: list = []
 
     def with_structured_output(self, schema, **options):
         def respond(messages):
-            if not self.extractions:
+            optional = schema is ShortlistReasons
+            if not self.extractions or (optional and not isinstance(self.extractions[0], schema)):
                 return {"raw": None, "parsed": schema(), "parsing_error": None}
             result = self.extractions.pop(0)
             if isinstance(result, str):

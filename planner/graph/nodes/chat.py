@@ -103,7 +103,29 @@ def build_prompt(state, today: date) -> str:
             lines.append(f"Ask about {TRIP_TOPICS[missing[0]]}.")
         parts.append("\n".join(lines))
 
-    else:  # "selection", "planning", "done": everything needed has been collected
+    elif phase == "selection" and state.get("candidates"):
+        # The shortlist is drawn as cards under this reply (ui/shortlist.py).
+        # These names and reasons come from the planner, so the model may use them.
+        lines = "\n".join(f"- {c['name']}: {c['reason']}" for c in state["candidates"])
+        parts.append(
+            "The planner has shortlisted these places for them, best match first. "
+            "They are shown as cards with a price estimate and a Pick button under your reply:\n"
+            f"{lines}\n"
+            "If you haven't introduced the shortlist yet, do it in one or two sentences and "
+            "invite them to pick one or ask about any. Otherwise answer their question "
+            "briefly. You may talk about these places, but don't suggest any other place, "
+            "and don't state prices: the cards have the estimates."
+        )
+
+    elif phase == "planning" and (picked := picked_candidate(state)):
+        parts.append(
+            f"They have just chosen {picked['name']} from the shortlist ({picked['reason']}). "
+            "Say it's a lovely choice in one sentence, and tell them the day-by-day plan "
+            "with transport, stays and activities is the next step the planner will build. "
+            "Don't invent an itinerary or prices yourself."
+        )
+
+    else:  # "selection" with no shortlist, "done": everything needed has been collected
         parts.append(
             "All the details are collected.\n"
             f"Preferences: {_known(prefs)}\nTrip: {_known(trip)}\n"
@@ -129,9 +151,24 @@ def shortfall_note(shortfall: dict, trip: TripInputs) -> str:
             "Say this kindly and ask whether they would consider another way to travel.")
 
 
+def picked_candidate(state) -> dict | None:
+    """The shortlisted candidate the user picked, or None."""
+    return next((c for c in state.get("candidates", []) if c["dest_id"] == state.get("selected")), None)
+
+
 # The resume value app.py sends when "Change trip details" is clicked.
 CHANGE_DETAILS = {"action": "change_details"}
 CHANGE_DETAILS_TEXT = "I'd like to change my trip details."
+
+# A shortlist card's Pick button resumes with {"action": "pick", "dest_id": ...}.
+# Not in LLD.md, which has a separate `pick` node with its own interrupt. Taking
+# the pick here instead keeps one place where the graph waits, so with the
+# cards on screen the user can also type a question or change the trip.
+PICK = "pick"
+
+
+def pick_text(name: str) -> str:
+    return f"Let's go with {name}."
 
 
 def greet(state) -> dict:
@@ -166,6 +203,19 @@ def wait_for_user(state) -> dict:
             "user_turns": turn,
             "phase": "constraints",
             "trip_edit_turn": turn,
+        }
+
+    if isinstance(answer, dict) and answer.get("action") == PICK:
+        # The id comes from outside the graph: accept only a place on the
+        # current shortlist, and only while the shortlist is showing.
+        choice = next((c for c in state.get("candidates", []) if c["dest_id"] == answer.get("dest_id")), None)
+        if state.get("phase") != "selection" or choice is None:
+            raise ValueError(f"can't pick {answer.get('dest_id')!r}: it isn't on the current shortlist")
+        return {
+            "messages": [HumanMessage(pick_text(choice["name"]))],
+            "user_turns": turn,
+            "selected": choice["dest_id"],
+            "phase": "planning",
         }
 
     if not isinstance(answer, str) or not answer.strip():

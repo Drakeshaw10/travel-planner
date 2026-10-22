@@ -44,7 +44,7 @@ Every user message is one graph run that ends at the next `interrupt()`; the che
 
 1. Once preferences are complete, the constraints node asks for origin, dates, nights, travellers, budget and modes.
 2. The scorer ranks the curated destination table against preferences; feasibility drops any destination whose cost floor exceeds the budget.
-3. The shortlist node writes a reason for each of the top 5, and the pick node shows them with a price range, then pauses with `interrupt()`.
+3. The shortlist node writes a reason for each of the top 5 in one LLM call; the chat introduces them and the app shows each as a card with a price range and a Pick button, while the graph waits for the user as usual.
 4. The user picks one; `selected_destination` is set and the phase moves to planning.
 
 **3. Building the itinerary**
