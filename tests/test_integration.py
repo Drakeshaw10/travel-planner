@@ -1,7 +1,7 @@
 """End-to-end checks against the real services: Neon Postgres and the LLM.
 
 Skipped by default, because they need secrets and network and spend LLM calls
-(about 9 in total, which matters on a free tier of ~20 requests/day/model).
+(about 20 in total; the key is paid since 2026-10-21, and dev uses gemini-3.5-flash-lite).
 Run them before deploying:
 
     RUN_INTEGRATION=1 uv run pytest tests/test_integration.py -v      (bash)
@@ -107,6 +107,67 @@ def test_phase3_conversation_reaches_selection_and_can_change_details():
         # Every user turn got a non-empty reply from the chat node.
         replies = [m for m in values["messages"] if m.type == "ai"]
         assert len(replies) == 5 and all(m.content.strip() for m in replies)
+    finally:
+        checkpointer.delete_thread(thread_id)
+
+    assert not checkpointer.get_tuple(config)
+
+
+def test_phase4_shortlist_with_real_model_and_neon_tables():
+    """Too small a budget -> explained; a real budget -> shortlist with reasons -> Pick.
+
+    Uses the app's Neon readers (planner/db.py), not the CSVs, so this is the
+    path the deployed app takes. About 8 LLM calls.
+    """
+    import re
+
+    import planner.db
+    import planner.llm
+    from planner.graph.build import build_graph
+    from planner.graph.nodes.chat import PICK
+
+    leave = date.today() + timedelta(days=45)
+    checkpointer = planner.db.get_checkpointer()
+    thread_id = f"integration-{uuid.uuid4()}"
+    config = {"configurable": {"thread_id": thread_id}}
+
+    def say(answer):
+        time.sleep(PAUSE_SECONDS)
+        graph.invoke(Command(resume=answer), config)
+        return graph.get_state(config).values
+
+    try:
+        graph = build_graph(planner.llm.get_llm(), checkpointer,
+                            destinations=planner.db.load_destinations, origins=planner.db.load_origins)
+        graph.invoke({"messages": []}, config)
+        say("Calm hills, quiet walks and trekking, at a slow pace please.")
+
+        # A budget nothing can meet: back to constraints, with the cheapest floor.
+        values = say(f"Two adults from Delhi, leaving {leave:%d %B %Y} for 4 nights, "
+                     "total budget 2000 rupees, train or bus.")
+        assert values["phase"] == "constraints" and values["candidates"] == []
+        assert values["shortfall"]["cheapest_floor_inr"] > 2000
+        assert values["messages"][-1].content.strip()
+
+        # A real budget: a shortlist of up to 5, each with a reason and a price range.
+        values = say("Okay, make the budget 40000 rupees.")
+        assert values["phase"] == "selection" and values["shortfall"] is None
+        candidates = values["candidates"]
+        assert 0 < len(candidates) <= 5
+        for c in candidates:
+            assert c["reason"].strip() and len(c["reason"]) <= 181
+            # The prompt forbids prices; the cards show the planner's own.
+            assert not re.search(r"₹|\brs\b|rupee|\binr\b", c["reason"], re.IGNORECASE), c["reason"]
+            assert 0 < c["floor_inr"] <= 40000 and c["floor_inr"] < c["typical_inr"]
+        print("\nshortlist:", *(f"  {c['name']} {c['floor_inr']}-{c['typical_inr']}: {c['reason']}"
+                                for c in candidates), sep="\n")
+        print("chat:", values["messages"][-1].content)
+
+        # The Pick button.
+        values = say({"action": PICK, "dest_id": candidates[0]["dest_id"]})
+        assert values["phase"] == "planning" and values["selected"] == candidates[0]["dest_id"]
+        print("after pick:", values["messages"][-1].content)
+        assert values["messages"][-1].content.strip()
     finally:
         checkpointer.delete_thread(thread_id)
 

@@ -23,14 +23,14 @@ _Last updated: 2026-10-22_
 
 | Item | State |
 | --- | --- |
-| Phase | Phase 4 (destination shortlist): Steps 1–5 done and committed; **Step 6 (shortlist reasons, Pick, cards) written, uncommitted** (2026-10-22). Phases 0–3 done |
+| Phase | Phase 4 (destination shortlist): **Phase 4 done** (Steps 1–7, 2026-10-22): shortlist with reasons, prices and Pick, checked with the real model, Neon and a browser. Phases 0–3 done |
 | Branches | Work happens on `dev`; `main` deploys to Streamlit Cloud on push. `dev` = `origin/dev` = `6be68ab`; `main` = `origin/main` = `bf58edf` |
-| Last commit | `6643cf4` "Phase 4 step 5: scorer and feasibility nodes, last-leg pricing" on `dev` (2026-10-22), after `f19a908`, `58509e4`, `7361e40`, `98395b9` (Steps 4 to 1). None pushed; `dev` is 5 ahead of `origin/dev` |
-| Uncommitted | Step 6: `planner/graph/nodes/shortlist.py`, `ui/__init__.py`, `ui/shortlist.py`, `tests/test_shortlist.py` (new); `planner/models.py`, `planner/graph/nodes/chat.py`, `planner/graph/build.py`, `app.py`, `tests/fakes.py`, `tests/test_app.py`, `Docs/LLD.md`, `Docs/HLD.md`, this file |
+| Last commit | `ab184ab` "Phase 4 step 6: shortlist reasons, Pick button and shortlist cards" on `dev` (2026-10-22), after `6643cf4`, `f19a908`, `58509e4`, `7361e40`, `98395b9`. None pushed; `dev` is 6 ahead of `origin/dev` |
+| Uncommitted | Step 7: `tests/test_integration.py`, this file |
 | Python | 3.12.15 in `.venv` (managed by uv); `requires-python >= 3.12` |
 | Dev packages | pytest 9.1.1, httpx, truststore (`[dependency-groups] dev`) |
 | Key packages | langgraph 1.2.14, langgraph-checkpoint 4.2.0, langgraph-checkpoint-postgres 3.1.2, langchain-core 1.6.6, langchain-openai 1.6.7, streamlit 1.65.0, psycopg 3.3.6, psycopg-pool 3.3.3 |
-| Tests | 240 pass + 4 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model) |
+| Tests | 240 pass + 5 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model); all pass with it (2026-10-22) |
 | LLM | Gemini through its OpenAI-compatible endpoint. **Paid API key since 2026-10-21**; dev still uses `gemini-3.5-flash-lite` only |
 | Database | Neon, pooled endpoint. Local `DATABASE_URL` points at the Neon `dev` branch (new password pasted by the user 2026-10-22). `dev` has the checkpoint tables plus `destinations` (40 rows, with `airport_road_km`/`station_road_km` since 2026-10-22) and `origins` (20 rows); Neon `main` doesn't have them yet |
 | Secrets present locally | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `SERPAPI_KEY`, `OPENTRIPMAP_KEY`, `GEOAPIFY_KEY`, `DATABASE_URL` in `.streamlit/secrets.toml` (gitignored) |
@@ -45,7 +45,7 @@ The design docs name phases but don't list them all. This table is what can be r
 | 1 | `planner/llm.py` on the HF router with the LLD limits; `app.py` streaming chat sending the last 20 messages; error message and retype on failure; secrets `HF_TOKEN`, `LLM_BASE_URL`, `LLM_MODEL` | Done and committed 2026-10-07 |
 | 2 | LangGraph engine (`graph/state.py`, `graph/build.py`, `nodes/chat.py`, `nodes/orchestrator.py`), `planner/db.py` checkpointer on Neon, trip id in URL, Retry button, AppTest | Done, committed and pushed on `dev` 2026-10-07. Walkthrough: [Phase2-Guide.md](Phase2-Guide.md) |
 | 3 | Profiler and constraints agents, `planner/models.py` (`Preferences`, `TripInputs`); named Phase 3 by the user. Written by Claude at the user's request (Step 1 onward) | Done, committed `81ddea4` (plus `45c8aed`, `6be68ab`) |
-| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Steps 1–5 done and committed (2026-10-21/22); Step 6 written 2026-10-22 (uncommitted); Step 7 not started |
+| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Done 2026-10-22 (Steps 1–6 committed, Step 7 uncommitted); not yet merged to `main` |
 | 5 | Not defined in the docs | — |
 | 6 | Live tools: SerpApi flights and hotels, OpenTripMap and Geoapify places | Not started |
 
@@ -1633,3 +1633,36 @@ The user: "move on to step 6". The `shortlist` node (one LLM call for every reas
 1. Commit Step 6 when the user agrees.
 2. Step 7: integration run with the real model (shortlist reasons on flash-lite; tell the user first), and a browser check of the cards.
 3. Before Phase 4 reaches `main`: load Neon **main**.
+
+---
+## 2026-10-22: Step 6 committed; Phase 4 Step 7, integration run and browser check (by Claude)
+
+**Goal**
+The user: "yes commit and move on to step 7". Commit Step 6, then run the whole shortlist flow against the real model and Neon, and look at the cards in a browser.
+
+**Changes**
+- Commit **`ab184ab`** "Phase 4 step 6: shortlist reasons, Pick button and shortlist cards" on `dev` (staged diff scanned for key patterns and for the secret values themselves: none). Not pushed.
+- `tests/test_integration.py`: new `test_phase4_shortlist_with_real_model_and_neon_tables` (about 8 LLM calls). It uses the app's Neon readers (`planner.db.load_destinations`/`load_origins`), not the CSVs. A Rs 2,000 budget goes back to constraints with a shortfall; "make the budget 40000" gives 1–5 candidates, each with a non-empty reason of at most 181 characters that mentions no price (no Rs, rupee or INR), and a floor within budget below the typical price; the Pick action gives `phase=planning`. The module docstring's call count was updated (about 20 in total; paid key, flash-lite).
+- No app code changed in this step.
+
+**Verification**
+- Told the user before the API use: about 20 `gemini-3.5-flash-lite` calls for the integration run, plus about 8 for the browser walk.
+- `RUN_INTEGRATION=1 INTEGRATION_PAUSE=2 uv run pytest tests/test_integration.py -v -s`: **3 passed** in 2 min 16 s (the two older tests now also run the shortlist node). Only warnings: LangChain's known Pydantic serializer notice for structured output, which was there before.
+- **Browser check.** `streamlit run app.py` on port 8599, driven in headless **Microsoft Edge** with Playwright for Python (`uv run --no-project --with playwright`, `channel="msedge"`, so no browser download). The script is in the session scratchpad (`browser/walk.py`). The first attempt waited on a chat-bubble count, which Streamlit's stale elements made unreliable, and timed out; the second waits for the app to go idle. Result:
+  - "Calm misty hills, quiet walks and some trekking, at a slow pace please" was profiled as hills + forest, calm, trekking, avoid crowds and heat, slow.
+  - The trip message from Delhi (Rs 40,000, train or bus, 6 Dec 2026) gave five cards: **Wayanad** (0.975; hills and forest, few crowds) Rs 24,547–44,391, **Kasol** Rs 14,560–23,327, **Gangtok** Rs 22,541–38,233, **Lonavala** and **Mahabaleshwar** (0.80). Each card had its name, a one-sentence reason with no prices, "About Rs X – Rs Y for the whole trip (estimate, budget to mid-range)" in Indian grouping, and a Pick button; "Change trip details" and the chat box were below. The chat introduced the shortlist without naming prices.
+  - Clicking **Pick Wayanad** posted "Let's go with Wayanad.", the reply named Wayanad and said the day-by-day plan is next, the cards went away, and "Change trip details" stayed. **No console errors.**
+  - The trip was read back from Neon (`selected = wayanad`) and then deleted.
+- `uv run pytest -q`: 240 passed, 5 skipped.
+
+**Decisions**
+- None new.
+
+**Issues found**
+- After a pick, the chat ends with a question ("relaxing walks or gentle trekking?") because the persona always asks one; nothing uses the answer until the planning phase exists. Phase 5 should give the planning-phase prompt a real job. Open, low.
+- The timed-out first browser attempt left one throwaway trip on Neon `dev` (its id wasn't printed). Harmless; the user can clear old dev checkpoints at any time. Open, low.
+- "Misty" was read as forest, so a far place (Wayanad, about 1,900 km) led a Delhi shortlist on score alone. That is the formula working as written, and worth watching when tuning weights. Open, for tuning.
+
+**Next steps**
+1. Push `dev` and merge Phase 4 to `main` when the user asks. **Before merging, run `scripts/load_destinations.py` against the Neon `main` branch** (with its connection string), or the deployed app fails when a trip reaches selection.
+2. Phase 5 (not defined in the docs yet): planning (logistics, experience, budget, writer).
