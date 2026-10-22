@@ -10,7 +10,7 @@ In graph state these models are stored as plain dicts
 See planner/graph/state.py for why.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import ClassVar, Literal, Self, get_args
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
@@ -231,3 +231,20 @@ class Candidate(BaseModel):
     floor_inr: int = 0      # cheapest plausible total for the group
     typical_inr: int = 0    # the same with the mid hotel band
     reason: str = ""        # one line, written by the shortlist node
+
+
+class PricedItem(BaseModel):
+    """One priced line of a trip (LLD.md "State"): a fare, a night's stay, a day's food.
+
+    Every price carries where it came from and whether it is an estimate, so the
+    itinerary can be honest about each number (HLD.md "Price honesty").
+    """
+
+    kind: Literal["transport", "hotel", "activity", "food", "local"]
+    label: str
+    day: int | None = None        # 1 = first day; None = whole trip
+    amount_inr: int
+    source: str                   # "serpapi", "fare_chart", "entry_fees", "estimate"
+    fetched_at: datetime | None = None
+    is_estimate: bool
+    url: str | None = None

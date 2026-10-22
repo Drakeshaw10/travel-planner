@@ -249,16 +249,30 @@ A destination stays on the shortlist only if its cheapest plausible total fits t
 | `transport_min` | cheapest round trip over the allowed modes: train and bus from the fare charts by distance, flight from `flight_bands.csv` by distance band |
 
 ```python
-# planner/pricing.py
-def cost_floor(trip: TripInputs, origin: dict, dest: dict, band: str = "budget") -> int:
+# planner/pricing.py (abridged; the real one returns an Estimate with each part)
+def estimate(trip: TripInputs, origin: Origin, dest: Destination, band: Band = "budget") -> Estimate | None:
+    modes = [m for m in modes_available(origin, dest) if m in trip.modes]
+    if not modes:
+        return None                      # can't be reached at any price: dropped, not priced
     km = distance_km(origin, dest)
-    travellers = trip.adults + trip.children
+    fares = {m: round_trip_estimate(m, km, trip.travellers, band) for m in modes}
+    mode = min(fares, key=fares.get)
     rooms = math.ceil(trip.adults / 2)
-    transport = min(round_trip_estimate(mode, km, travellers) for mode in trip.modes)
-    stay = trip.nights * rooms * dest[f"hotel_{band}_inr"]
-    spend = (trip.nights + 1) * travellers * dest["daily_spend_inr"]
-    return transport + stay + spend
+    return Estimate(mode, fares[mode],
+                    stay=trip.nights * rooms * getattr(dest, f"hotel_{band}_inr"),
+                    spend=(trip.nights + 1) * trip.travellers * dest.daily_spend_inr)
 ```
+
+Rules the formula needs that the table above doesn't state (Phase 4 Step 4):
+
+| Rule | Why |
+| --- | --- |
+| `modes_available()`: no flight under 200 km straight-line or when both ends use the same airport; no train when the destination has no `station_code`; no bus when `road_access` is false or the road trip is over 1,000 km | Otherwise the floor could be a flight from Kochi to Alappuzha or a bus to the Andamans |
+| If no allowed mode reaches the destination, `estimate()` returns `None` and feasibility drops it | "Unreachable" is not the same as "too expensive" |
+| The band sets the travel class too: budget = sleeper / ordinary bus, mid = 3A / AC sleeper, upscale = 2A / AC sleeper; flights are economy in every band | A "typical" trip in a mid hotel rarely uses sleeper class |
+| Children pay full fare | A slightly high floor is safer than one that is too low |
+| `daily_spend_items()` splits `daily_spend_inr` 60/40 into food and local transport, one pair per day | Two honest lines instead of one; the split is an assumption |
+| Not counted: the last leg from the station or airport to the destination | Not in the reference data yet; the floor is a little low for remote places |
 
 `typical_inr` is the same sum with the mid hotel band, and the shortlist shows the range floor to typical. If no candidate fits, feasibility sets `phase` back to `constraints` and the chat node names the cheapest floor found, then suggests a bigger budget, fewer nights or another travel mode.
 

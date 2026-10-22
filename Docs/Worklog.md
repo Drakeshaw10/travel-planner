@@ -23,14 +23,14 @@ _Last updated: 2026-10-22_
 
 | Item | State |
 | --- | --- |
-| Phase | Phase 4 (destination shortlist): Steps 1–2 done and committed (Neon `dev` loaded 2026-10-22); **Step 3 (`planner/scoring.py`) written, uncommitted**. Phases 0–3 done |
+| Phase | Phase 4 (destination shortlist): Steps 1–3 done and committed; **Step 4 (`planner/pricing.py`) written, uncommitted** (2026-10-22). Phases 0–3 done |
 | Branches | Work happens on `dev`; `main` deploys to Streamlit Cloud on push. `dev` = `origin/dev` = `6be68ab`; `main` = `origin/main` = `bf58edf` |
-| Last commit | `7361e40` "Phase 4 step 2: load destinations and origins into Neon" on `dev` (2026-10-22), after `98395b9` (Step 1). Neither is pushed; `dev` is 2 ahead of `origin/dev` |
-| Uncommitted | `planner/scoring.py`, `tests/test_scoring.py`, `planner/models.py` (`Candidate`), `Docs/LLD.md`, this file |
+| Last commit | `58509e4` "Phase 4 step 3: destination scoring and ranking" on `dev` (2026-10-22), after `7361e40` (Step 2) and `98395b9` (Step 1). None pushed; `dev` is 3 ahead of `origin/dev` |
+| Uncommitted | `planner/pricing.py`, `tests/test_pricing.py`, `planner/models.py` (`PricedItem`), `Docs/LLD.md`, this file |
 | Python | 3.12.15 in `.venv` (managed by uv); `requires-python >= 3.12` |
 | Dev packages | pytest 9.1.1, httpx, truststore (`[dependency-groups] dev`) |
 | Key packages | langgraph 1.2.14, langgraph-checkpoint 4.2.0, langgraph-checkpoint-postgres 3.1.2, langchain-core 1.6.6, langchain-openai 1.6.7, streamlit 1.65.0, psycopg 3.3.6, psycopg-pool 3.3.3 |
-| Tests | 184 pass + 3 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model) |
+| Tests | 196 pass + 3 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model) |
 | LLM | Gemini through its OpenAI-compatible endpoint. **Paid API key since 2026-10-21**; dev still uses `gemini-3.5-flash-lite` only |
 | Database | Neon, pooled endpoint. Local `DATABASE_URL` points at the Neon `dev` branch (new password pasted by the user 2026-10-22). `dev` has the checkpoint tables plus `destinations` (40 rows) and `origins` (20 rows); Neon `main` doesn't have them yet |
 | Secrets present locally | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `SERPAPI_KEY`, `OPENTRIPMAP_KEY`, `GEOAPIFY_KEY`, `DATABASE_URL` in `.streamlit/secrets.toml` (gitignored) |
@@ -45,7 +45,7 @@ The design docs name phases but don't list them all. This table is what can be r
 | 1 | `planner/llm.py` on the HF router with the LLD limits; `app.py` streaming chat sending the last 20 messages; error message and retype on failure; secrets `HF_TOKEN`, `LLM_BASE_URL`, `LLM_MODEL` | Done and committed 2026-10-07 |
 | 2 | LangGraph engine (`graph/state.py`, `graph/build.py`, `nodes/chat.py`, `nodes/orchestrator.py`), `planner/db.py` checkpointer on Neon, trip id in URL, Retry button, AppTest | Done, committed and pushed on `dev` 2026-10-07. Walkthrough: [Phase2-Guide.md](Phase2-Guide.md) |
 | 3 | Profiler and constraints agents, `planner/models.py` (`Preferences`, `TripInputs`); named Phase 3 by the user. Written by Claude at the user's request (Step 1 onward) | Done, committed `81ddea4` (plus `45c8aed`, `6be68ab`) |
-| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Steps 1–2 done and committed (2026-10-21/22); Step 3 written 2026-10-22 (uncommitted); Steps 4–7 not started |
+| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Steps 1–3 done and committed (2026-10-21/22); Step 4 written 2026-10-22 (uncommitted); Steps 5–7 not started |
 | 5 | Not defined in the docs | — |
 | 6 | Live tools: SerpApi flights and hotels, OpenTripMap and Geoapify places | Not started |
 
@@ -1446,3 +1446,42 @@ The user: "move on to step 3". Rank destinations against `Preferences` with LLD.
 **Next steps**
 1. Commit Step 3 when the user agrees.
 2. Step 4: `planner/pricing.py` (`distance_km()`, fare estimates, `cost_floor()`, `daily_spend_items()`).
+
+---
+## 2026-10-22: Step 3 committed; Phase 4 Step 4, `planner/pricing.py` (written by Claude)
+
+**Goal**
+The user: "yes commit and move on to step 4". Commit Step 3, then estimate trip costs from the reference tables with no API calls (LLD.md "Feasibility and cost floor").
+
+**Changes**
+- Commit **`58509e4`** "Phase 4 step 3: destination scoring and ranking" on `dev` (staged diff scanned for keys: none). Not pushed.
+- `planner/models.py`: new `PricedItem` (LLD.md "State"): `kind`, `label`, `day`, `amount_inr`, `source`, `fetched_at`, `is_estimate`, `url`.
+- `planner/pricing.py` (new):
+  - `distance_km(origin, dest)`: straight line; ground fares multiply by `ROUTE_FACTOR` (1.3).
+  - `modes_available()`: flight only if ≥ 200 km and the airports differ; train only if the destination has a `station_code`; bus only with `road_access` and ≤ 1,000 road km.
+  - `round_trip_estimate(mode, km, travellers, band)`: flights from `flight_bands.csv`; trains and buses at per-km fare × route km, never below the minimum fare; × 2 ways × travellers.
+  - `Estimate` (mode, transport, stay, spend, `total`) and `estimate(trip, origin, dest, band)`: the cheapest allowed mode, rooms = `ceil(adults / 2)`, stay = nights × rooms × hotel band, spend = (nights + 1) × travellers × daily spend. **Returns `None` if no allowed mode reaches the place.**
+  - `cost_floor()` = the budget-band total, or `None`.
+  - `daily_spend_items()`: a food and a local-transport `PricedItem` for each of the nights + 1 days, all `source="estimate"`.
+- `tests/test_pricing.py` (new, 12 tests): hand-worked fares, minimum fares, inclusive flight bands, `modes_available()` cases (Havelock flight only, Kochi→Alappuzha no flight, Mumbai→Lonavala no flight, Delhi→Varkala no bus), the floor formula by hand with 3 adults + 1 child, cheapest-mode choice, typical > floor, unreachable = `None`, missing fields raise, unknown children = 0, the daily items add up, and **all 800 origin × destination pairs are reachable** with every mode allowed.
+- `Docs/LLD.md` "Feasibility and cost floor": code sketch updated and a table of the extra rules below.
+
+**Decisions** (all also in LLD.md)
+- **Mode limits** (200 km flight minimum, same-airport rule, no-station and no-road rules, 1,000 km bus maximum). Without them the floor could be a flight to Lonavala from Mumbai or a bus to the Andamans.
+- **Unreachable returns `None`, not a price.** Feasibility will drop it rather than show a made-up fare.
+- **The band sets the travel class**: budget = sleeper / ordinary bus, mid = 3A / AC sleeper, upscale = 2A / AC sleeper; flights economy in every band. LLD.md changed only the hotel for `typical_inr`; this makes "typical" a believable trip. The user may prefer LLD.md's version.
+- **Children pay full fare**: a slightly high floor is safer than a low one.
+- **Daily spend split 60/40** into food and local transport. The split is an assumption, used only to show two lines.
+- Functions take `Origin` and `Destination` objects, as in Step 3.
+
+**Verification**
+- `uv run pytest -q tests/test_pricing.py` → 12 passed.
+- A scratch script priced 7 real trips, 2 adults, 3 nights, all modes (floor / typical): Mumbai→North Goa ₹17,569 / ₹26,780 (train); Delhi→Manali ₹15,950 / ₹25,131 (train); Bengaluru→Coorg ₹17,709 / ₹27,800 (bus); Kolkata→Darjeeling ₹15,392 / ₹24,959 (train); Delhi→Havelock ₹55,400 / ₹67,400 (flight); Mumbai→Leh ₹42,500 / ₹50,000 (flight); Chennai→Puducherry ₹14,700 / ₹23,200. These look believable.
+- `uv run pytest -q` → **196 passed, 3 skipped**.
+
+**Issues found**
+- The last leg from the station or airport to the destination isn't priced (not in the reference data). Floors are a little low for remote places such as Manali, whose station BJPL is itself questionable (open issue 11). Open, low priority.
+
+**Next steps**
+1. Commit Step 4 when the user agrees.
+2. Step 5: `scorer` and `feasibility` nodes, matching the origin city, and the "nothing fits the budget" path back to constraints.
