@@ -216,3 +216,18 @@ class Origin(BaseModel):
     @classmethod
     def _lists(cls, value):
         return [a.lower() for a in _split_list(value)]
+
+
+class Candidate(BaseModel):
+    """One destination on the shortlist (LLD.md "State").
+
+    planner.scoring.rank() fills the id, name and score; the feasibility node
+    fills the two prices and the shortlist node the reason.
+    """
+
+    dest_id: str
+    name: str
+    score: float
+    floor_inr: int = 0      # cheapest plausible total for the group
+    typical_inr: int = 0    # the same with the mid hotel band
+    reason: str = ""        # one line, written by the shortlist node

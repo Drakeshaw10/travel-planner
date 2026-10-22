@@ -23,14 +23,14 @@ _Last updated: 2026-10-22_
 
 | Item | State |
 | --- | --- |
-| Phase | Phase 4 (destination shortlist): Steps 1–2 done and committed (Neon `dev` loaded 2026-10-22); next is Step 3, `planner/scoring.py`. Phases 0–3 done |
+| Phase | Phase 4 (destination shortlist): Steps 1–2 done and committed (Neon `dev` loaded 2026-10-22); **Step 3 (`planner/scoring.py`) written, uncommitted**. Phases 0–3 done |
 | Branches | Work happens on `dev`; `main` deploys to Streamlit Cloud on push. `dev` = `origin/dev` = `6be68ab`; `main` = `origin/main` = `bf58edf` |
-| Last commit | Phase 4 Step 2 commit on `dev` (2026-10-22), after `98395b9` (Step 1). Neither is pushed; `dev` is 2 ahead of `origin/dev` |
-| Uncommitted | None |
+| Last commit | `7361e40` "Phase 4 step 2: load destinations and origins into Neon" on `dev` (2026-10-22), after `98395b9` (Step 1). Neither is pushed; `dev` is 2 ahead of `origin/dev` |
+| Uncommitted | `planner/scoring.py`, `tests/test_scoring.py`, `planner/models.py` (`Candidate`), `Docs/LLD.md`, this file |
 | Python | 3.12.15 in `.venv` (managed by uv); `requires-python >= 3.12` |
 | Dev packages | pytest 9.1.1, httpx, truststore (`[dependency-groups] dev`) |
 | Key packages | langgraph 1.2.14, langgraph-checkpoint 4.2.0, langgraph-checkpoint-postgres 3.1.2, langchain-core 1.6.6, langchain-openai 1.6.7, streamlit 1.65.0, psycopg 3.3.6, psycopg-pool 3.3.3 |
-| Tests | 171 pass + 3 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model) |
+| Tests | 184 pass + 3 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model) |
 | LLM | Gemini through its OpenAI-compatible endpoint. **Paid API key since 2026-10-21**; dev still uses `gemini-3.5-flash-lite` only |
 | Database | Neon, pooled endpoint. Local `DATABASE_URL` points at the Neon `dev` branch (new password pasted by the user 2026-10-22). `dev` has the checkpoint tables plus `destinations` (40 rows) and `origins` (20 rows); Neon `main` doesn't have them yet |
 | Secrets present locally | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `SERPAPI_KEY`, `OPENTRIPMAP_KEY`, `GEOAPIFY_KEY`, `DATABASE_URL` in `.streamlit/secrets.toml` (gitignored) |
@@ -45,7 +45,7 @@ The design docs name phases but don't list them all. This table is what can be r
 | 1 | `planner/llm.py` on the HF router with the LLD limits; `app.py` streaming chat sending the last 20 messages; error message and retype on failure; secrets `HF_TOKEN`, `LLM_BASE_URL`, `LLM_MODEL` | Done and committed 2026-10-07 |
 | 2 | LangGraph engine (`graph/state.py`, `graph/build.py`, `nodes/chat.py`, `nodes/orchestrator.py`), `planner/db.py` checkpointer on Neon, trip id in URL, Retry button, AppTest | Done, committed and pushed on `dev` 2026-10-07. Walkthrough: [Phase2-Guide.md](Phase2-Guide.md) |
 | 3 | Profiler and constraints agents, `planner/models.py` (`Preferences`, `TripInputs`); named Phase 3 by the user. Written by Claude at the user's request (Step 1 onward) | Done, committed `81ddea4` (plus `45c8aed`, `6be68ab`) |
-| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Steps 1–2 done and committed (2026-10-21/22); Steps 3–7 not started |
+| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Steps 1–2 done and committed (2026-10-21/22); Step 3 written 2026-10-22 (uncommitted); Steps 4–7 not started |
 | 5 | Not defined in the docs | — |
 | 6 | Live tools: SerpApi flights and hotels, OpenTripMap and Geoapify places | Not started |
 
@@ -1409,3 +1409,40 @@ The user pasted the new `DATABASE_URL` into `.streamlit/secrets.toml`. Run the N
 **Next steps**
 1. Phase 4 Step 3: `planner/scoring.py` (`score_destination()`, `rank()`), pure functions with offline tests.
 2. Push `dev` when the user asks (`git -c http.sslBackend=schannel push`).
+
+---
+## 2026-10-22: Phase 4 Step 3, `planner/scoring.py` (written by Claude)
+
+**Goal**
+The user: "move on to step 3". Rank destinations against `Preferences` with LLD.md's fixed formula, `0.35 S + 0.25 M + 0.20 I + 0.10 T + 0.10 C - 0.20 A`.
+
+**Changes**
+- `planner/models.py`: new `Candidate` model (from LLD.md "State"): `dest_id`, `name`, `score`, `floor_inr`, `typical_inr`, `reason`. The prices and reason default to `0`/`""` because later nodes fill them (feasibility, shortlist).
+- `planner/scoring.py` (new), no LLM, network or database:
+  - The weights as named constants (`W_SETTING` … `W_AVOID`), and `NEUTRAL = 0.5`.
+  - `match()`: share of the wanted tags the place has; 0.5 if the user wanted none.
+  - `season_fit()`: 1 in a best month, 0.5 a month either side (wraps December–January), else 0.
+  - `crowd_fit()`: `1 - (crowd_level - 1) / 4` if the user avoids crowds, else 0.5.
+  - `avoid_hits()`: the user's avoid tags found in `tags_avoid`, **except `heat` and `rain` in a best month** (see Decisions).
+  - `terms()` returns each term separately, for tests and debugging; `score_destination()` is the weighted sum.
+  - `rank(prefs, month, rows, k=10)` → `Candidate`s, best first, **ties broken by id**.
+- `tests/test_scoring.py` (new, 13 tests): each term, the weighted sum worked out by hand, empty preferences, `k` and order, ties whatever the input order, and the real `destinations.csv` (hill and beach requests return hill and beach places).
+- `Docs/LLD.md` "Discovery scoring": the A row and the `rank()` code now match the code.
+
+**Decisions**
+- **`rank()` takes `Destination` objects, not dicts** as in the LLD sketch. They are validated already (from `planner.reference` or a Neon row through `Destination.model_validate`), so a missing or misspelled column fails loudly instead of scoring 0.
+- **`heat` and `rain` don't count as avoid hits in a best month.** `tags_avoid` is built from the worst month of the year (hottest high ≥ 37 °C, wettest month ≥ 600 mm), and a best month is by definition neither (high ≤ 34 °C, rain < 150 mm). Without this, Goa in December would lose 0.20 for its July monsoon. `cold`, `crowds` and `long drives` still count all year (a hill month can be pleasant by day with freezing nights). This differs from LLD.md, which is now updated.
+- **Ties broken by id**, so the shortlist doesn't depend on the order a database query returns rows in. Note: scores tie often (many places get 0.95 for a full match in season), so the tie-break is alphabetical for now. If that shows on the shortlist, a better tie-break (for example the quieter place first) is a tuning choice for the user.
+- The weights are unchanged from LLD.md.
+
+**Verification**
+- `uv run pytest -q tests/test_scoring.py` → 13 passed. One first draft of the real-table test was wrong: it expected 5 beach places for beach + social + nightlife, but only 3 exist (both Goas and Puducherry); places 4–5 are cities that match on mood and interest, which is correct. The test now checks the top 3.
+- A scratch script ranked 5 sample profiles on the real table: hills/calm/trekking in May → Gangtok, Kasol, Lonavala, Mahabaleshwar, Nainital; heritage/spiritual/temples in January → Amritsar, Hampi, Mahabaleshwar, Varanasi; forest/adventurous/wildlife in February avoiding crowds → Ranthambore, Jim Corbett, Kaziranga, Munnar; beach/romantic in July avoiding rain → Puducherry first (in season), monsoon beaches after. All sensible.
+- `uv run pytest -q` → **184 passed, 3 skipped**.
+
+**Issues found**
+- Frequent ties at the top (see Decisions). Open, for tuning once the shortlist is visible.
+
+**Next steps**
+1. Commit Step 3 when the user agrees.
+2. Step 4: `planner/pricing.py` (`distance_km()`, fare estimates, `cost_floor()`, `daily_spend_items()`).

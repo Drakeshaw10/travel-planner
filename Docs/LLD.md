@@ -215,18 +215,18 @@ The LLM only turns chat into `Preferences`; ranking is a fixed weighted score in
 | I | Interest match | same rule over interests |
 | T | Season fit | 1 if the start month is in `best_months`, 0.5 if a neighbouring month, else 0 |
 | C | Crowd fit | `1 - (crowd_level - 1) / 4` if the user avoids crowds, else 0.5 |
-| A | Avoid hits | number of the user's `avoid` tags found in the destination's tags |
+| A | Avoid hits | number of the user's `avoid` tags found in the destination's `tags_avoid`; `heat` and `rain` don't count when the start month is a best month (those tags come from the worst month of the year, and a best month is neither hot nor wet) |
 
 ```python
 # planner/scoring.py
 def match(wanted: list[str], has: list[str]) -> float:
     return len(set(wanted) & set(has)) / len(wanted) if wanted else 0.5
 
-def rank(prefs: Preferences, month: int, rows: list[dict], k: int = 10) -> list[Candidate]:
-    scored = [(score_destination(prefs, month, r), r) for r in rows]
-    scored.sort(key=lambda x: x[0], reverse=True)
-    return [Candidate(dest_id=r["id"], name=r["name"], score=round(s, 3),
-                      floor_inr=0, typical_inr=0) for s, r in scored[:k]]
+def rank(prefs: Preferences, month: int, rows: list[Destination], k: int = 10) -> list[Candidate]:
+    # Ties broken by id, so the order never depends on the order rows arrive in.
+    scored = sorted(((score_destination(prefs, month, d), d) for d in rows),
+                    key=lambda pair: (-pair[0], pair[1].id))
+    return [Candidate(dest_id=d.id, name=d.name, score=round(s, 3)) for s, d in scored[:k]]
 ```
 
 The profiler stops asking once `Preferences.is_complete()` is true or after 6 user turns, whichever comes first. Tags are a fixed vocabulary listed in the profiler's system prompt, so the LLM cannot invent a tag the table does not use. The weights are a starting point to tune by hand in Phase 4.
