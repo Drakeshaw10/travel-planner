@@ -1,7 +1,8 @@
 """Runs app.py headlessly with a fake model and an in-memory checkpointer.
 
-No API key, network or database is needed. `get_llm` and `get_checkpointer` are
-swapped for fakes, which works because app.py imports them fresh on each run.
+No API key, network or database is needed. `get_llm`, `get_checkpointer` and
+the Neon reference readers are swapped for fakes, which works because app.py
+imports them fresh on each run.
 """
 
 import uuid
@@ -13,6 +14,7 @@ from streamlit.testing.v1 import AppTest
 
 import planner.db
 import planner.llm
+import planner.reference
 from tests.fakes import FakeChat, FlakyModel
 
 APP = "../app.py"
@@ -29,6 +31,11 @@ def fresh_resources(monkeypatch):
     st.cache_resource.clear()
     saver = InMemorySaver()
     monkeypatch.setattr(planner.db, "get_checkpointer", lambda: saver)
+    # The reference rows too: without this, a test that reaches the selection
+    # phase reads the real Neon tables (found 2026-10-22, when Neon lagged
+    # behind a new CSV column). The CSVs hold the same rows.
+    monkeypatch.setattr(planner.db, "load_destinations", planner.reference.destinations)
+    monkeypatch.setattr(planner.db, "load_origins", planner.reference.origins)
     yield saver
     st.cache_resource.clear()
 

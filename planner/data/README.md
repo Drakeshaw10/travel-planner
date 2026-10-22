@@ -35,11 +35,13 @@ To change a row: fix a rule (if it's wrong in general) or add an override (if on
 | `airport_iata` | The practical nearest airport with regular flights (not always the closest one) |
 | `station_code` | Nearest railway station with useful trains; empty if trains aren't a practical way in |
 | `road_access` | `false` only when buses can't reach it at all (islands) |
+| `airport_road_km` | Road distance from `airport_iata` to the place, km (Geoapify Routing). An override when no road reaches it (Havelock: the ferry) |
+| `station_road_km` | Road distance from `station_code`, km; empty exactly when `station_code` is |
 | `hotel_budget_inr`, `hotel_mid_inr`, `hotel_upscale_inr` | Typical price **per room per night**, peak season |
 | `daily_spend_inr` | Food and local transport **per person per day** |
 | `updated_on` | Date the row's numbers were last checked |
 
-`road_access` is not in LLD.md's schema. Without it, the price estimate would offer a bus fare to the Andaman Islands.
+`road_access`, `airport_road_km` and `station_road_km` are not in LLD.md's original schema. Without `road_access`, the price estimate would offer a bus fare to the Andaman Islands; the two distances price the last leg and rule out an airport or station more than 200 km away (planner/pricing.py).
 
 ## `origins.csv`
 

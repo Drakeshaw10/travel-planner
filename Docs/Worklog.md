@@ -23,16 +23,16 @@ _Last updated: 2026-10-22_
 
 | Item | State |
 | --- | --- |
-| Phase | Phase 4 (destination shortlist): Steps 1–3 done and committed; **Step 4 (`planner/pricing.py`) written, uncommitted** (2026-10-22). Phases 0–3 done |
+| Phase | Phase 4 (destination shortlist): Steps 1–5 done and committed (2026-10-22), including last-leg road distances and the tie-break; next is Step 6 (shortlist and pick). Phases 0–3 done |
 | Branches | Work happens on `dev`; `main` deploys to Streamlit Cloud on push. `dev` = `origin/dev` = `6be68ab`; `main` = `origin/main` = `bf58edf` |
-| Last commit | `58509e4` "Phase 4 step 3: destination scoring and ranking" on `dev` (2026-10-22), after `7361e40` (Step 2) and `98395b9` (Step 1). None pushed; `dev` is 3 ahead of `origin/dev` |
-| Uncommitted | `planner/pricing.py`, `tests/test_pricing.py`, `planner/models.py` (`PricedItem`), `Docs/LLD.md`, this file |
+| Last commit | Phase 4 Step 5 commit on `dev` (2026-10-22), after `f19a908`, `58509e4`, `7361e40`, `98395b9` (Steps 4 to 1). None pushed; `dev` is 5 ahead of `origin/dev` |
+| Uncommitted | None |
 | Python | 3.12.15 in `.venv` (managed by uv); `requires-python >= 3.12` |
 | Dev packages | pytest 9.1.1, httpx, truststore (`[dependency-groups] dev`) |
 | Key packages | langgraph 1.2.14, langgraph-checkpoint 4.2.0, langgraph-checkpoint-postgres 3.1.2, langchain-core 1.6.6, langchain-openai 1.6.7, streamlit 1.65.0, psycopg 3.3.6, psycopg-pool 3.3.3 |
-| Tests | 196 pass + 3 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model) |
+| Tests | 223 pass + 4 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model) |
 | LLM | Gemini through its OpenAI-compatible endpoint. **Paid API key since 2026-10-21**; dev still uses `gemini-3.5-flash-lite` only |
-| Database | Neon, pooled endpoint. Local `DATABASE_URL` points at the Neon `dev` branch (new password pasted by the user 2026-10-22). `dev` has the checkpoint tables plus `destinations` (40 rows) and `origins` (20 rows); Neon `main` doesn't have them yet |
+| Database | Neon, pooled endpoint. Local `DATABASE_URL` points at the Neon `dev` branch (new password pasted by the user 2026-10-22). `dev` has the checkpoint tables plus `destinations` (40 rows, with `airport_road_km`/`station_road_km` since 2026-10-22) and `origins` (20 rows); Neon `main` doesn't have them yet |
 | Secrets present locally | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `SERPAPI_KEY`, `OPENTRIPMAP_KEY`, `GEOAPIFY_KEY`, `DATABASE_URL` in `.streamlit/secrets.toml` (gitignored) |
 
 ### Phase map
@@ -45,7 +45,7 @@ The design docs name phases but don't list them all. This table is what can be r
 | 1 | `planner/llm.py` on the HF router with the LLD limits; `app.py` streaming chat sending the last 20 messages; error message and retype on failure; secrets `HF_TOKEN`, `LLM_BASE_URL`, `LLM_MODEL` | Done and committed 2026-10-07 |
 | 2 | LangGraph engine (`graph/state.py`, `graph/build.py`, `nodes/chat.py`, `nodes/orchestrator.py`), `planner/db.py` checkpointer on Neon, trip id in URL, Retry button, AppTest | Done, committed and pushed on `dev` 2026-10-07. Walkthrough: [Phase2-Guide.md](Phase2-Guide.md) |
 | 3 | Profiler and constraints agents, `planner/models.py` (`Preferences`, `TripInputs`); named Phase 3 by the user. Written by Claude at the user's request (Step 1 onward) | Done, committed `81ddea4` (plus `45c8aed`, `6be68ab`) |
-| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Steps 1–3 done and committed (2026-10-21/22); Step 4 written 2026-10-22 (uncommitted); Steps 5–7 not started |
+| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Steps 1–5 done and committed (2026-10-21/22); Steps 6–7 not started |
 | 5 | Not defined in the docs | — |
 | 6 | Live tools: SerpApi flights and hotels, OpenTripMap and Geoapify places | Not started |
 
@@ -1485,3 +1485,112 @@ The user: "yes commit and move on to step 4". Commit Step 3, then estimate trip 
 **Next steps**
 1. Commit Step 4 when the user agrees.
 2. Step 5: `scorer` and `feasibility` nodes, matching the origin city, and the "nothing fits the budget" path back to constraints.
+
+---
+## 2026-10-22: Step 4 committed; Phase 4 Step 5, scorer and feasibility nodes (written by Claude)
+
+**Goal**
+The user: "yes commit and move on to step 5". Commit Step 4, then wire scoring and pricing into the graph: the `scorer` and `feasibility` nodes, matching the origin city, and the "nothing fits the budget" path back to constraints.
+
+**Changes**
+- Commit **`f19a908`** "Phase 4 step 4: trip cost estimates from the reference tables" on `dev` (staged diff scanned for keys: none). Not pushed.
+- `planner/graph/nodes/scorer.py` (new): `make_scorer(destinations)`; ranks every destination for the trip's start month and keeps `CANDIDATES = 10`.
+- `planner/graph/nodes/feasibility.py` (new): `make_feasibility(destinations, origins)`. Prices each candidate in score order and keeps up to `SHORTLIST_SIZE = 5` whose floor fits the budget, each with `floor_inr` and `typical_inr` (mid band). If none fits: `candidates=[]`, `phase="constraints"`, and `shortfall = {budget_inr, cheapest_name, cheapest_floor_inr}` (name and floor `None` when nothing is reachable by the chosen modes). An unknown origin (only possible for an old saved trip) sends the trip back to constraints with a problem. `unknown_origin_problem()` builds the message listing the 20 cities.
+- `planner/graph/nodes/constraints.py`: new `check_origin()`: a known alias is stored as the canonical city ("bangalore" → "Bengaluru"); a city not in `origins` is dropped with a `trip_problems` entry. `make_constraints()` takes `origins` (default `reference.origins`). Every run now also returns `shortfall: None`, the same way `trip_problems` is rewritten.
+- `planner/graph/nodes/chat.py`: `shortfall_note()`; in the constraints phase, after the edit-turn and problem cases, a shortfall tells the model the budget, the cheapest place and its floor (it may name that one place, since the number comes from our tables), and to suggest a bigger budget, fewer nights or another mode. With nothing reachable, it suggests another way to travel.
+- `planner/graph/nodes/orchestrator.py`: `after_feasibility()` → `"shortlist"` if candidates, else `"chat"`.
+- `planner/graph/state.py`: `shortfall` key (not in LLD.md before; now added there).
+- `planner/graph/build.py`: `scorer` and `feasibility` nodes; `AFTER_CONSTRAINTS_MAP["scorer"] = "scorer"`; edge scorer → feasibility; new `AFTER_FEASIBILITY_MAP` with `"shortlist": "chat"` until Step 6. `build_graph()` takes keyword-only `destinations` and `origins` functions, defaulting to the CSV readers.
+- `planner/db.py`: `read_destinations(conn)`, `read_origins(conn)` (validated through the same models; **an empty table raises**), and `load_destinations()` / `load_origins()` cached with `st.cache_data(ttl=3600)`.
+- `app.py`: `build_graph(..., destinations=load_destinations, origins=load_origins)`, so the app reads Neon as LLD.md says.
+- `planner/reference.py`: `find_origin(name, rows=None)` can search given rows.
+- `tests/test_selection_nodes.py` (new, 15 tests): scorer count, order and month; feasibility order, prices, budget cut, the shortfall and its cheapest floor, unreachable, unknown origin; `after_feasibility`; `check_origin` alias and unknown city; both chat shortfall prompts; the route map; a full graph run (budget ₹1,000 → shortfall → "make it 80k" → shortlist); and a Neon test (`RUN_INTEGRATION=1`) that the Neon rows equal the CSV rows.
+- `Docs/LLD.md`: state (`shortfall`), node table (constraints, chat, feasibility), and a note on how the reference rows are injected.
+
+**Decisions**
+- **Rows are injected as functions** (`destinations`, `origins`) instead of the nodes opening Neon themselves. The app reads Neon; tests read the CSVs, which hold the same rows (the Neon test checks this). Same dependency-injection pattern as the model and the clock.
+- **The origin is checked in the constraints node**, through the existing `trip_problems` path, so the user is told at once rather than after scoring. No nearest-city guess: every price starts from the origin.
+- **`shortfall` is its own state key**, not a `trip_problems` entry: it isn't something the user said wrong, and chat needs a different instruction (suggest changes, may name one place).
+- **An empty Neon table raises** rather than returning no rows, which would look like "nothing fits your budget".
+- Until Step 6, a successful shortlist goes to `chat`, whose selection-phase prompt is unchanged (summarise, don't name destinations).
+
+**Verification**
+- `RUN_INTEGRATION=1 uv run pytest -q tests/test_selection_nodes.py` → **15 passed** (includes the Neon read; no LLM calls).
+- `uv run pytest -q` → **210 passed, 4 skipped**. The Phase 3 graph tests now run through scorer and feasibility and still pass.
+- Scratch script: Delhi, hills/calm/trekking, 20 Nov, 4 nights, 2 adults, ₹40,000, train or bus → Gangtok ₹21,936–36,633, Kasol ₹14,560–23,327, Lonavala ₹21,023–35,860, Mahabaleshwar ₹21,229–36,396, Nainital ₹18,611–29,800. Bengaluru, beach/romantic, 18 Dec, 3 nights, ₹50,000, any mode → Alappuzha, Alibaug, Gokarna, Havelock (₹49,400), North Goa.
+
+**Issues found**
+- **Ties now show on real shortlists.** All five in each example score 0.95, so the order and the cut to 5 are alphabetical: a Delhi hills trip gets Lonavala and Mahabaleshwar (about 1,200 km away) ahead of closer hill towns. Suggested fix for the user to decide: break ties by the cheaper floor (which mostly means closer). Open.
+
+**Next steps**
+1. The user decides the tie-break; then commit Step 5.
+2. Before Phase 4 reaches `main`: run `scripts/load_destinations.py` against the Neon **main** branch, or the deployed app will fail with "relation destinations does not exist".
+3. Step 6: `shortlist` node (one LLM call for every reason), `pick` node (interrupt), shortlist cards in the UI.
+
+---
+## 2026-10-22: Last leg priced from real road distances; 200 km cap (written by Claude)
+
+**Goal**
+The user, on the Step 4 gap ("the last leg from the station or airport to the destination isn't priced"): "can we use the google maps api to estimate distance", and on the Step 5 tie question: "some sort of distance cap ... such as 200 km from the base destination". Asked to clarify, the user chose **Geoapify Routing** (key already in secrets) over Google Maps, and a **cap on the last leg** (airport or station to destination), not on the distance from the home city. A 200 km cap from home was checked first: it would leave 10 of the 20 origin cities with no destinations at all (Hyderabad, Kolkata, Ahmedabad, Lucknow, Bhopal, Indore, Nagpur, Patna, Bhubaneswar, Visakhapatnam).
+
+**Changes**
+- `scripts/destinations/sources.py`: `road_km(http, key, start, end)` via Geoapify Routing (`mode=drive`). On a 400 ("No suitable edges near location") it moves both ends to the nearest street (Geoapify reverse geocoding, `nearest_street()`) and tries once more; `None` if still unroutable.
+- `scripts/destinations/build.py`: the Fetcher gains `road_km()`. `station_code` is now an early column, and a station override is looked up like an airport override, so the distance is measured from the station actually used. New `ROAD_COLUMNS` (`airport_road_km`, `station_road_km`) are measured after the airport and station are settled, then overrides apply. An airport with no road is an error asking for an override. **The "long drives" avoid tag now uses the real road distance** instead of straight-line x 1.3.
+- `scripts/build_destinations.py`: `LiveFetcher.road_km()`.
+- `planner/models.py` `Destination`: `airport_road_km: int` (>= 0) and `station_road_km: int | None`; a validator requires `station_road_km` exactly when `station_code` is set; blanks become None but 0 stays 0.
+- `planner/data/sources/overrides.csv`: Havelock `airport_road_km 70` (ferry from Port Blair); Ranthambore `airport_road_km 149` and `station_road_km 1`; Kaziranga `airport_road_km 86`. Those two park points are in the middle of the reserves, where even the nearest "street" can't be routed, so they were routed separately (3 requests) to the gateway towns where visitors stay (Sawai Madhopur, Kohora).
+- `planner/data/destinations.csv` rebuilt with the two new columns. Other changes: **"long drives" added to Kodaikanal (140 km), Jim Corbett (122), Gangtok (131) and Mahabaleshwar (130)**; mountain roads are longer than the old estimate.
+- `scripts/load_destinations.py`: the new columns in `create table`, plus `alter table ... add column if not exists` for the table already on Neon.
+- `planner/pricing.py`: `LAST_LEG_MAX_KM = 200`; `modes_available()` rules out a flight or train whose arrival point is further than that by road. `last_leg_km()` and `last_leg_estimate()`: the bus fare for the band over the road km, return, per traveller; 10 km or less (`LOCAL_KM`) is free; a bus has no last leg. `Estimate` gains `last_leg`, included in `total`, and the mode is chosen **door to door** (fare + last leg).
+- Tests: `test_pricing.py` +4 (last-leg fares, the cap, door-to-door choice, the floor includes it); `test_databuild.py` +7 (distances stored, no station means no distance, station override, unroutable airport needs an override, street snapping, still unroutable gives None, the station/distance pair); fixtures updated in `test_scoring.py`, `test_reference_data.py` and `test_databuild.py` (the fake fetcher routes at straight-line x 1.3).
+- **`tests/test_app.py`: the fixture now swaps `planner.db.load_destinations`/`load_origins` for the CSV readers.** Found because an offline AppTest that reaches the selection phase had been reading the real Neon tables since Step 5; it failed once Neon lagged behind the new CSV column.
+- Docs: `planner/data/README.md` (the two columns), `Docs/LLD.md` (cost floor rules table).
+
+**Decisions**
+- **Geoapify, at build time.** About 80 routes plus a few reverse-geocode lookups, once; the app makes no routing calls. The user chose it over Google Maps, which needs a new billed key.
+- **The cap is per mode, not per destination.** A place whose airport is 250 km away can still be reached by train or bus; only that way in is ruled out. If no allowed mode is left, it is unreachable (`None`) as before.
+- **The last leg is priced like a bus**, per traveller, by band; a mid-band trip pays the AC fare, roughly a shared taxi. No new fare table.
+- **Short hops (10 km or less) cost nothing extra**: `daily_spend_inr` already includes local transport.
+
+**Verification**
+- Build: one trial place (2 requests), then the full dry run, which failed loudly on 5 places (Havelock's ferry; Bagdogra's airport point on the runway; Ranthambore and Kaziranga inside the parks). The street-snapping retry fixed Darjeeling and Gangtok; overrides fixed the rest. Final build: **10 network requests**, the rest from the cache.
+- Road distances look right: North Goa 36 km from GOI and 14 from Karmali; Gokarna 154 from GOI; Manali 179 from Baijnath (the bad station in issue 11); Darjeeling 73 from IXB and from NJP. **Nothing exceeds 200 km today** (the most is Hampi, 168 from HBX), so the cap removes no destination yet.
+- `RUN_INTEGRATION=1 uv run pytest tests/test_load_destinations.py` gave 4 passed; `uv run python -m scripts.load_destinations` upserted 40 + 20 rows and committed on Neon `dev`; the Neon-equals-CSV test passed.
+- Sample floors (2 adults, 3 nights): Mumbai to North Goa Rs 17,969 (last leg Rs 400); Delhi to Manali Rs 16,809 (Rs 859); Kolkata to Darjeeling Rs 15,792 (Rs 400); Delhi to Havelock Rs 55,800 (Rs 400).
+- `uv run pytest -q`: **221 passed, 4 skipped**.
+
+**Issues found**
+- **The cap doesn't break ties.** The Delhi hills shortlist is unchanged (Gangtok, Kasol, Lonavala, Mahabaleshwar, Nainital, all 0.95, alphabetical). Open, back to the user.
+- Ferries are priced as road (Havelock's last leg is Rs 400 for two, return; real ferries cost more). Open, low priority.
+- Issue 11's bad stations now show up as long last legs (Manali 179 km from Baijnath). Still open.
+
+**Next steps**
+1. The user decides the tie-break; then commit Step 5 with this work.
+2. Before Phase 4 reaches `main`: load Neon **main** (`scripts/load_destinations.py` with its connection string).
+3. Step 6: shortlist and pick nodes.
+
+---
+## 2026-10-22: Ties broken by the cheaper floor; Step 5 committed (written by Claude)
+
+**Goal**
+The user: "go with the cheaper floor tie-break, then commit".
+
+**Changes**
+- `planner/graph/nodes/feasibility.py`: keeps every affordable candidate, sorts by (best score, cheaper floor, id) and then cuts to `SHORTLIST_SIZE`. Before, it kept the first 5 in score order, with ties alphabetical.
+- `planner/graph/nodes/scorer.py`: keeps the top 10 **plus any place tied with the 10th**, so a cheaper tied place isn't cut alphabetically before feasibility can price it.
+- `tests/test_selection_nodes.py`: the scorer test allows extra tied places; the order test checks (score, floor); new `test_ties_go_to_the_cheaper_floor_not_the_alphabet` (Delhi hills: 7 places tie, Kasol and Nainital now lead) and `test_a_better_score_beats_a_cheaper_floor`.
+- `Docs/LLD.md`: the scorer and feasibility rows of the node table.
+
+**Decisions**
+- Tie-break by floor, as chosen by the user. The id comes last so equal floors still give a fixed order.
+
+**Verification**
+- `uv run pytest -q`: **223 passed, 4 skipped**.
+- Delhi, hills/calm/trekking, 4 nights, Rs 40,000, train or bus: was Gangtok, Kasol, Lonavala, Mahabaleshwar, Nainital (alphabetical); now **Kasol 14,560, Nainital 19,011, Lonavala 21,023, Mahabaleshwar 21,629, Gangtok 22,541**. Bengaluru, beach/romantic: now Gokarna, Varkala, Alappuzha, South Goa, North Goa (Havelock, Rs 49,800, dropped out).
+
+**Issues found**
+- **A cheaper floor isn't always a closer place.** The floor is mostly hotel and daily spend: two people's return sleeper from Delhi to Lonavala (1,163 km) is only Rs 3,023, so Lonavala (Rs 21,023) still beats Gangtok and stays third, ahead of closer Shimla (0.70, a lower score, so not in the tie). If that matters, a later option is to break ties by transport cost or distance instead. Open, for the user.
+
+**Next steps**
+1. Step 6: `shortlist` node (one LLM call for every reason), `pick` node (interrupt), shortlist cards in the UI.
+2. Before Phase 4 reaches `main`: load Neon **main**.

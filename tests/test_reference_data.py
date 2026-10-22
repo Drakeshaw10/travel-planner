@@ -75,7 +75,7 @@ def test_fare_tables():
 
 GOOD = {"id": "test-place", "name": "Test", "state": "Goa", "lat": "15.5", "lon": "73.8",
         "settings": "beach", "moods": "calm", "interests": "food", "tags_avoid": "",
-        "best_months": "11|12", "crowd_level": "3", "airport_iata": "GOI", "station_code": "",
+        "best_months": "11|12", "crowd_level": "3", "airport_iata": "GOI", "station_code": "", "airport_road_km": "30", "station_road_km": "",
         "road_access": "true", "hotel_budget_inr": "1000", "hotel_mid_inr": "2000",
         "hotel_upscale_inr": "5000", "daily_spend_inr": "800", "updated_on": "2026-10-09"}
 

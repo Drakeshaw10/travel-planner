@@ -99,3 +99,42 @@ def test_every_destination_is_reachable_from_every_origin_with_all_modes():
     missing = [(o.city, d.id) for o in reference.origins() for d in reference.destinations()
                if pricing.cost_floor(trip(), o, d) is None]
     assert missing == []
+
+
+# --- the last leg (station or airport to the destination) -------------------------
+
+def test_last_leg_is_priced_like_a_bus_and_short_hops_are_free():
+    d = place(station_code="XYZ", station_road_km=60, airport_road_km=8)
+    # 60 km by ordinary bus: max(100, 1.20 x 60) = 100 each way, x2 ways x2 people.
+    assert pricing.last_leg_estimate("train", d, 2) == 2 * 100 * 2
+    assert pricing.last_leg_estimate("train", d, 1, "mid") == 2 * 400   # AC fare's minimum
+    assert pricing.last_leg_estimate("flight", d, 2) == 0                 # 8 km: daily local transport
+    assert pricing.last_leg_estimate("bus", d, 2) == 0                    # the bus goes all the way
+
+
+def test_an_arrival_point_over_the_cap_rules_that_mode_out():
+    far = place(lat=12.0, lon=77.0, station_code="XYZ", station_road_km=pricing.LAST_LEG_MAX_KM + 1,
+                airport_road_km=pricing.LAST_LEG_MAX_KM + 1)
+    assert pricing.modes_available(origin("Delhi"), far) == []
+    at_cap = far.model_copy(update={"station_road_km": pricing.LAST_LEG_MAX_KM})
+    assert pricing.modes_available(origin("Delhi"), at_cap) == ["train"]
+
+
+def test_the_cheapest_mode_is_judged_door_to_door():
+    # About 100 km from Delhi. The sleeper fare (150 minimum) is a little below
+    # the bus (1.20/km x 127 road km), but the station is 190 km from the place
+    # and the bus stops in it, so the bus is cheaper door to door.
+    d = place(lat=28.61, lon=78.23, station_code="XYZ", station_road_km=190, airport_road_km=5)
+    o, km = origin("Delhi"), pricing.distance_km(origin("Delhi"), d)
+    assert pricing.round_trip_estimate("train", km, 1) < pricing.round_trip_estimate("bus", km, 1)
+    e = pricing.estimate(trip(modes=["train", "bus"], adults=1), o, d)
+    assert e.mode == "bus" and e.last_leg == 0
+    assert e.total == e.transport + e.last_leg + e.stay + e.spend
+
+
+def test_the_floor_includes_the_last_leg():
+    o, d = origin("Delhi"), dest("nainital")   # Kathgodam station, 44 km by road
+    t = trip(modes=["train"])
+    e = pricing.estimate(t, o, d)
+    assert e.last_leg == pricing.last_leg_estimate("train", d, 2) > 0
+    assert pricing.cost_floor(t, o, d) == e.total

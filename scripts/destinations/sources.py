@@ -9,6 +9,9 @@ Sources, terms and costs (checked 2026-10-09, see Docs/Worklog.md):
 - Geoapify Places: how many beaches, forests, temples, restaurants... are near
   a place. Needs GEOAPIFY_KEY; free plan 3,000 credits/day, 1 credit per 20
   places returned. Data (c) OpenStreetMap contributors, ODbL.
+- Geoapify Routing (drive): road distance from the airport and the station to
+  each place, for the last leg of the trip. Same key; 1 credit per route,
+  plus a reverse-geocoding lookup (1 credit) for a point too far from a road.
 - OurAirports airports.csv: public domain.
 - datameet/railways stations.json + schedules.json: CC0 (collected ~2016).
 """
@@ -19,6 +22,8 @@ from dataclasses import dataclass
 from datetime import date
 from urllib.parse import quote
 
+import httpx
+
 from scripts.destinations.http import CachedHttp
 
 WIKI_SUMMARY = "https://en.wikipedia.org/api/rest_v1/page/summary/{title}"
@@ -26,6 +31,8 @@ PAGEVIEWS = ("https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/"
              "en.wikipedia.org/all-access/user/{title}/monthly/{start}/{end}")
 OPEN_METEO_ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
 GEOAPIFY_PLACES = "https://api.geoapify.com/v2/places"
+GEOAPIFY_ROUTING = "https://api.geoapify.com/v1/routing"
+GEOAPIFY_REVERSE = "https://api.geoapify.com/v1/geocode/reverse"
 OURAIRPORTS_CSV = "https://davidmegginson.github.io/ourairports-data/airports.csv"
 DATAMEET_STATIONS = "https://raw.githubusercontent.com/datameet/railways/master/stations.json"
 DATAMEET_SCHEDULES = "https://raw.githubusercontent.com/datameet/railways/master/schedules.json"
@@ -133,6 +140,43 @@ def place_counts(http: CachedHttp, api_key: str, lat: float, lon: float) -> dict
             features = [f for f in features if f["properties"].get("name")]
         counts[group] = len(features)
     return counts
+
+
+def _route(http: CachedHttp, api_key: str, start: tuple[float, float], end: tuple[float, float]) -> float | None:
+    """One routing request; None when Geoapify answers 400 (it found no road to route on)."""
+    # Rounded to 3 decimals (about 100 m) so the cache key is the same between builds.
+    waypoints = "|".join(f"{lat:.3f},{lon:.3f}" for lat, lon in (start, end))  # routing wants lat first
+    try:
+        data = http.get_json(GEOAPIFY_ROUTING, {"waypoints": waypoints, "mode": "drive", "apiKey": api_key})
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code == 400:
+            return None
+        raise
+    features = data.get("features") or []
+    return features[0]["properties"]["distance"] / 1000 if features else None
+
+
+def nearest_street(http: CachedHttp, api_key: str, point: tuple[float, float]) -> tuple[float, float]:
+    """The nearest street to a point (Geoapify reverse geocoding), or the point itself."""
+    data = http.get_json(GEOAPIFY_REVERSE, {"lat": f"{point[0]:.3f}", "lon": f"{point[1]:.3f}",
+                                            "type": "street", "format": "json", "apiKey": api_key})
+    results = data.get("results") or []
+    return (results[0]["lat"], results[0]["lon"]) if results else point
+
+
+def road_km(http: CachedHttp, api_key: str, start: tuple[float, float], end: tuple[float, float]) -> float | None:
+    """Driving distance in km between two (lat, lon) points, or None if no road joins them.
+
+    Geoapify only routes from a point near a road. Some of our points aren't:
+    Bagdogra's airport coordinates are on the runway, and Ranthambore's and
+    Kaziranga's are in the middle of the park. So if the first try fails,
+    both ends are moved to their nearest street and it tries once more. An
+    island still fails, which is right: no road reaches it.
+    """
+    km = _route(http, api_key, start, end)
+    if km is None:
+        km = _route(http, api_key, nearest_street(http, api_key, start), nearest_street(http, api_key, end))
+    return km
 
 
 def airports(http: CachedHttp) -> list[Airport]:

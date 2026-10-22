@@ -5,18 +5,22 @@ graph code runs in production (Gemini + Postgres) and in tests (fake model +
 in-memory saver). Nothing in here reads secrets or opens connections.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date
 
 from langchain_core.language_models import BaseChatModel
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import START, StateGraph
 
+from planner import reference
 from planner.graph.nodes.chat import greet, make_chat, wait_for_user
 from planner.graph.nodes.constraints import make_constraints
-from planner.graph.nodes.orchestrator import after_constraints, route
+from planner.graph.nodes.feasibility import make_feasibility
+from planner.graph.nodes.orchestrator import after_constraints, after_feasibility, route
 from planner.graph.nodes.profiler import make_profiler
+from planner.graph.nodes.scorer import make_scorer
 from planner.graph.state import TravelState
+from planner.models import Destination, Origin
 
 # Only these nodes produce text meant for the user. app.py shows streamed tokens
 # from these nodes and ignores LLM calls made by any other node. The profiler
@@ -32,7 +36,11 @@ ROUTE_MAP = {
     "chat": "chat",
 }
 AFTER_CONSTRAINTS_MAP = {
-    "scorer": "chat",  # later phase: "scorer"
+    "scorer": "scorer",
+    "chat": "chat",
+}
+AFTER_FEASIBILITY_MAP = {
+    "shortlist": "chat",  # Phase 4 Step 6: "shortlist"
     "chat": "chat",
 }
 
@@ -42,28 +50,39 @@ def build_graph(
     checkpointer: BaseCheckpointSaver,
     *,
     today: Callable[[], date] = date.today,
+    destinations: Callable[[], Sequence[Destination]] = reference.destinations,
+    origins: Callable[[], Sequence[Origin]] = reference.origins,
 ):
     """Compile the graph.
 
     `today` is handed to the constraints and chat nodes so tests can fix the date; the
     `*` makes it keyword-only, so a call can never pass it by position by mistake.
+    `destinations` and `origins` return the reference rows. app.py passes the
+    Neon readers from planner/db.py; the defaults read the CSVs in git, which
+    hold the same rows (scripts/load_destinations.py copies them), so tests
+    need no database.
     """
     g = StateGraph(TravelState)
 
     g.add_node("greet", greet)
     g.add_node("wait_for_user", wait_for_user)
     g.add_node("profiler", make_profiler(llm))
-    g.add_node("constraints", make_constraints(llm, today=today))
+    g.add_node("constraints", make_constraints(llm, today=today, origins=origins))
     g.add_node("chat", make_chat(llm, today=today))
+    g.add_node("scorer", make_scorer(destinations))
+    g.add_node("feasibility", make_feasibility(destinations, origins))
 
     # START -> greet -> wait_for_user -(route)-> profiler | constraints | chat
-    # profiler -> chat;  constraints -(after_constraints)-> chat (later: scorer)
+    # profiler -> chat;  constraints -(after_constraints)-> scorer | chat
+    # scorer -> feasibility -(after_feasibility)-> chat (Step 6: shortlist | chat)
     # chat -> wait_for_user. Every run stops at the interrupt in wait_for_user.
     g.add_edge(START, "greet")
     g.add_edge("greet", "wait_for_user")
     g.add_conditional_edges("wait_for_user", route, ROUTE_MAP)
     g.add_edge("profiler", "chat")
     g.add_conditional_edges("constraints", after_constraints, AFTER_CONSTRAINTS_MAP)
+    g.add_edge("scorer", "feasibility")
+    g.add_conditional_edges("feasibility", after_feasibility, AFTER_FEASIBILITY_MAP)
     g.add_edge("chat", "wait_for_user")
 
     # Compiling with a checkpointer is what makes the graph durable: state is

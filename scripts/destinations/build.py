@@ -17,7 +17,6 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
-from planner.geo import route_km
 from planner.models import Destination
 from scripts.destinations import rules
 from scripts.destinations.sources import Airport, Station, WikiPlace
@@ -32,7 +31,12 @@ LIST_COLUMNS = {"settings", "moods", "interests", "tags_avoid", "best_months"}
 # a better location changes every fetch, and an added setting ("backwaters")
 # should change the interests and moods derived from it.
 LOCATION_COLUMNS = {"lat", "lon"}
-EARLY_COLUMNS = {"settings", "crowd_level", "airport_iata"}
+# station_code is early so the road distance is measured from the station
+# actually used (Darjeeling's override NJP, not the rule's pick).
+EARLY_COLUMNS = {"settings", "crowd_level", "airport_iata", "station_code"}
+# Road distances are measured after the airport and station are settled; an
+# override (a ferry crossing that no road router knows) replaces them.
+ROAD_COLUMNS = {"airport_road_km", "station_road_km"}
 
 
 class Fetcher(Protocol):
@@ -45,6 +49,7 @@ class Fetcher(Protocol):
     def counts(self, lat: float, lon: float) -> dict[str, int]: ...
     def airports(self) -> list[Airport]: ...
     def stations(self) -> list[Station]: ...
+    def road_km(self, start: tuple[float, float], end: tuple[float, float]) -> float | None: ...
 
 
 @dataclass
@@ -150,12 +155,13 @@ def build(seeds: list[dict], prices: dict[str, dict], overrides: dict[str, list[
         sid, ov, row, ev = seed["id"], overrides.get(seed["id"], []), rows[seed["id"]], evidence[seed["id"]]
         lat, lon, climate = row["lat"], row["lon"], climates[sid]
 
-        airport, road_km = rules.nearest_airport(lat, lon, airports)
+        airport, _ = rules.nearest_airport(lat, lon, airports)
         station = rules.best_station(lat, lon, stations)
         row.update({
             "settings": rules.settings(counts[sid], ev.elevation_m, climate),
             "crowd_level": crowd[sid],
             "airport_iata": airport.iata,
+            "station_code": station.code if station else "",
         })
         apply(row, ov, EARLY_COLUMNS)
         if row["airport_iata"] != airport.iata:
@@ -164,7 +170,26 @@ def build(seeds: list[dict], prices: dict[str, dict], overrides: dict[str, list[
             if chosen is None:
                 errors.append(f"{sid}: override airport {row['airport_iata']} has no scheduled flights in OurAirports")
                 continue
-            airport, road_km = chosen, route_km(lat, lon, chosen.lat, chosen.lon)
+            airport = chosen
+        if row["station_code"] != (station.code if station else ""):
+            station = next((s for s in stations if s.code == row["station_code"]), None)
+            if row["station_code"] and station is None:
+                errors.append(f"{sid}: override station {row['station_code']} isn't in the datameet stations")
+                continue
+
+        # The last leg, by road (Geoapify Routing). It prices the transfer and
+        # decides whether flying or the train is practical at all (planner/pricing.py).
+        to_here = (lat, lon)
+        airport_km = fetch.road_km((airport.lat, airport.lon), to_here)
+        station_km = fetch.road_km((station.lat, station.lon), to_here) if station else None
+        row["airport_road_km"] = round(airport_km) if airport_km is not None else None
+        row["station_road_km"] = round(station_km) if station_km is not None else None
+        apply(row, ov, ROAD_COLUMNS)
+        if row["airport_road_km"] is None:
+            errors.append(f"{sid}: no road from {airport.iata} (an island?); add an airport_road_km "
+                          "override with the transfer distance and how it's made")
+            continue
+        road_km = float(row["airport_road_km"])
         crowd_level = int(row["crowd_level"])
 
         found_interests = rules.interests(counts[sid], row["settings"])
@@ -173,15 +198,15 @@ def build(seeds: list[dict], prices: dict[str, dict], overrides: dict[str, list[
             "moods": rules.moods(counts[sid], row["settings"], crowd_level, ev.wiki_text, ev.elevation_m),
             "tags_avoid": rules.avoid_tags(climate, crowd_level, road_km),
             "best_months": rules.best_months(climate),
-            "station_code": station.code if station else "",
             "road_access": "true",
             "updated_on": today.isoformat(),
             **{k: prices[sid][k] for k in ("hotel_budget_inr", "hotel_mid_inr",
                                            "hotel_upscale_inr", "daily_spend_inr")},
         })
-        apply(row, ov, set(COLUMNS) - LOCATION_COLUMNS - EARLY_COLUMNS)
+        apply(row, ov, set(COLUMNS) - LOCATION_COLUMNS - EARLY_COLUMNS - ROAD_COLUMNS)
         ev.airport, ev.airport_road_km = f"{airport.iata} ({airport.name})", round(road_km)
-        ev.station = f"{station.code} ({station.name}, {station.trains} trains)" if station else "none within reach"
+        ev.station = (f"{station.code} ({station.name}, {station.trains} trains), "
+                      f"{row['station_road_km']} km by road" if station else "none within reach")
 
         try:
             destinations.append(Destination.model_validate(row))
@@ -197,6 +222,7 @@ def to_csv_row(d: Destination) -> dict:
     for column in LIST_COLUMNS:
         data[column] = "|".join(str(v) for v in data[column])
     data["station_code"] = data["station_code"] or ""
+    data["station_road_km"] = "" if data["station_road_km"] is None else data["station_road_km"]
     data["road_access"] = "true" if d.road_access else "false"
     return data
 

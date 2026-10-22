@@ -8,15 +8,18 @@ fully described. The `chat` node runs next and asks for whatever is missing.
 
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date
 
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import SystemMessage
 
+from planner import reference
 from planner.graph.nodes.chat import is_edit_turn
 from planner.graph.nodes.extraction import extract
-from planner.models import TripInputs
+from planner.graph.nodes.feasibility import unknown_origin_problem
+from planner.models import Origin, TripInputs
+from planner.reference import find_origin
 
 logger = logging.getLogger(__name__)
 
@@ -90,13 +93,34 @@ def drop_past_date(found: TripInputs, today: date) -> tuple[TripInputs, list[str
     return found, []
 
 
-def make_constraints(llm: BaseChatModel, today: Callable[[], date] = date.today):
+def check_origin(found: TripInputs, origins: Sequence[Origin]) -> tuple[TripInputs, list[str]]:
+    """Match the origin city to one we have prices from, and store its canonical name.
+
+    "Bangalore" is saved as "Bengaluru", so later nodes find it without
+    matching aliases again. A city that isn't in origins.csv is dropped with a
+    problem listing the ones we cover: every price starts from the origin, so
+    guessing the nearest city would make every number quietly wrong.
+    (Phase 4 Step 5; not in LLD.md.)
+    """
+    if not found.origin_city:
+        return found, []
+    origin = find_origin(found.origin_city, origins)
+    if origin is None:
+        logger.info("Dropping unknown origin_city %r", found.origin_city)
+        return (found.model_copy(update={"origin_city": None}),
+                [unknown_origin_problem(found.origin_city, origins)])
+    return found.model_copy(update={"origin_city": origin.city}), []
+
+
+def make_constraints(llm: BaseChatModel, today: Callable[[], date] = date.today,
+                     origins: Callable[[], Sequence[Origin]] = reference.origins):
     """Build the constraints node around a given model.
 
     `today` is passed in for the same reason the model is: tests can fix "today"
     to a known date (dependency injection of the clock). Production uses the
     real `date.today`. It is called on every run, not once at startup, because
-    the app process can stay up across midnight.
+    the app process can stay up across midnight. `origins` returns the cities
+    we can price trips from: Neon in the app, origins.csv by default.
     """
     # json_schema: chosen by the Step 2 spike; include_raw for extract()'s retry.
     extractor = llm.with_structured_output(TripInputs, method="json_schema", include_raw=True)
@@ -110,11 +134,15 @@ def make_constraints(llm: BaseChatModel, today: Callable[[], date] = date.today)
         problems: list[str] = []
         if found:
             found, problems = drop_past_date(found, now)
+            found, origin_problems = check_origin(found, origins())
+            problems += origin_problems
         updated = current.merged(found) if found else current
 
         # trip_problems is rewritten on every run, so a problem from an
         # earlier turn never lingers once the user has fixed it.
-        update = {"trip": updated.model_dump(mode="json"), "trip_problems": problems}
+        # shortfall (set by feasibility when nothing fit the budget) was
+        # explained by chat on the previous turn; clear it the same way.
+        update = {"trip": updated.model_dump(mode="json"), "trip_problems": problems, "shortfall": None}
         if not updated.missing() and not problems and not is_edit_turn(state):
             # Everything needed to price destinations is known and nothing the
             # user just said was rejected: move on to scoring and the shortlist

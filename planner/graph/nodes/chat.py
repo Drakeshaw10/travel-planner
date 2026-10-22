@@ -95,6 +95,10 @@ def build_prompt(state, today: date) -> str:
             # plainly first, or their request just looks ignored.
             lines.append("Something they said could not be used: " + " ".join(problems)
                          + " Explain this kindly and ask them to correct it.")
+        elif shortfall := state.get("shortfall"):
+            # Feasibility found no destination within the budget and sent the
+            # trip back here. The numbers come from the planner's own tables.
+            lines.append(shortfall_note(shortfall, trip))
         elif missing:
             lines.append(f"Ask about {TRIP_TOPICS[missing[0]]}.")
         parts.append("\n".join(lines))
@@ -109,6 +113,20 @@ def build_prompt(state, today: date) -> str:
         )
 
     return "\n\n".join(parts)
+
+
+def shortfall_note(shortfall: dict, trip: TripInputs) -> str:
+    """Instructions for when no destination fits (see the feasibility node)."""
+    if shortfall.get("cheapest_name"):
+        return (f"None of the best-matching destinations fits their budget of "
+                f"Rs {shortfall['budget_inr']:,}. The cheapest, {shortfall['cheapest_name']}, "
+                f"starts at about Rs {shortfall['cheapest_floor_inr']:,} for this trip, an estimate "
+                "from the planner's own fare and hotel tables. You may name that one place "
+                "and that price. Say this kindly, then suggest a bigger budget, fewer nights "
+                "or another way to travel, and ask which they would like to change.")
+    modes = ", ".join(trip.modes) or "the ways they chose"
+    return (f"None of the best-matching destinations can be reached by {modes}. "
+            "Say this kindly and ask whether they would consider another way to travel.")
 
 
 # The resume value app.py sends when "Change trip details" is clicked.

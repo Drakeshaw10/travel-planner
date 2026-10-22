@@ -1,5 +1,6 @@
 id,column,value,reason
 havelock,road_access,false,Island: no road from the mainland; reached by ferry from Port Blair
+havelock,airport_road_km,70,"Ferry from Port Blair (about 70 km by sea, 1.5-2.5 hours); no road router covers it"
 alappuzha,settings+,backwaters,Hub of the Kerala backwaters; maps have no category for backwaters
 kumarakom,settings+,backwaters,On Vembanad Lake in the Kerala backwaters; maps have no category for backwaters
 kasol,lat,32.010,Wikipedia's Kasol article has no coordinates; village centre on the Parvati river (OpenStreetMap)
@@ -31,3 +32,6 @@ rishikesh,moods+,adventurous,"India's white-water rafting centre on the Ganges, 
 havelock,moods+,adventurous,"Scuba diving and snorkelling are a main reason to visit; Wikipedia's opening paragraph doesn't say so"
 gangtok,best_months,3|4|5|10|11|12,"The weather grid cell (~25 km) averages in the wetter slopes: it gives 270-580 mm for Mar-May and Oct, so only Nov-Dec passed; these are Sikkim's usual seasons"
 udaipur,moods+,romantic,"The ""City of Lakes"": lake palaces and boat rides make it a classic couples trip, which the setting rules can't see"
+ranthambore,airport_road_km,149,"The point is inside the park, away from roads; routed from Jaipur airport to Sawai Madhopur, the gateway town where visitors stay"
+ranthambore,station_road_km,1,"Routed to Sawai Madhopur town; the station is in town"
+kaziranga,airport_road_km,86,"The point is inside the park, away from roads; routed from Jorhat airport to Kohora, the main gate where visitors stay"

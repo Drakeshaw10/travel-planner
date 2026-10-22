@@ -29,6 +29,17 @@ BUS_TYPE: dict[str, str] = {"budget": "ordinary", "mid": "ac_sleeper", "upscale"
 MIN_FLIGHT_KM = 200   # straight line; closer than this there are no useful flights (Mumbai-Lonavala)
 MAX_BUS_KM = 1000     # by road; about 18-20 hours, the longest overnight buses
 
+# The last leg, from the airport or station to the destination, by road
+# (airport_road_km / station_road_km, measured by Geoapify at build time).
+# Further than LAST_LEG_MAX_KM and that way in isn't practical: the user's
+# rule (2026-10-22). No destination is that far today (the most is Hampi,
+# 168 km from Hubballi airport), so this guards places added later.
+LAST_LEG_MAX_KM = 200
+# A short hop is covered by daily_spend_inr, which includes local transport.
+LOCAL_KM = 10
+# Priced like a bus over the road distance (BUS_TYPE by band), so a budget
+# trip takes the local bus and a mid-range one roughly a shared taxi.
+
 # daily_spend_inr is food and local transport together (planner/data/README.md).
 # The split is an assumption, used only to show two lines instead of one.
 FOOD_SHARE = 0.6
@@ -44,10 +55,11 @@ def modes_available(origin: Origin, dest: Destination) -> list[str]:
     km = distance_km(origin, dest)
     modes = []
     # Same airport (Kochi to Alappuzha): flying makes no sense.
-    if km >= MIN_FLIGHT_KM and origin.airport_iata != dest.airport_iata:
+    if (km >= MIN_FLIGHT_KM and origin.airport_iata != dest.airport_iata
+            and dest.airport_road_km <= LAST_LEG_MAX_KM):
         modes.append("flight")
     # No station_code means no station with useful trains within 60 km (the build's rule).
-    if dest.station_code:
+    if dest.station_code and dest.station_road_km <= LAST_LEG_MAX_KM:
         modes.append("train")
     if dest.road_access and km * ROUTE_FACTOR <= MAX_BUS_KM:
         modes.append("bus")
@@ -69,18 +81,37 @@ def round_trip_estimate(mode: str, km: float, travellers: int, band: Band = "bud
     return round(2 * one_way * travellers)
 
 
+def last_leg_km(mode: str, dest: Destination) -> int:
+    """Road km from where `mode` arrives to the destination. A bus goes all the way."""
+    if mode == "flight":
+        return dest.airport_road_km
+    if mode == "train":
+        return dest.station_road_km
+    return 0
+
+
+def last_leg_estimate(mode: str, dest: Destination, travellers: int, band: Band = "budget") -> int:
+    """Return fare for the group from the airport or station to the destination and back."""
+    km = last_leg_km(mode, dest)
+    if km <= LOCAL_KM:
+        return 0
+    fare = reference.bus_fares()[BUS_TYPE[band]]
+    return round(2 * max(fare.min_inr, fare.inr_per_km * km) * travellers)
+
+
 @dataclass(frozen=True)
 class Estimate:
     """A whole-trip estimate split into its parts, so a screen can show why it costs this."""
 
     mode: str         # the cheapest allowed mode, which `transport` is priced on
-    transport: int
+    transport: int    # the main journey, return
+    last_leg: int     # airport or station to the destination, return
     stay: int
     spend: int
 
     @property
     def total(self) -> int:
-        return self.transport + self.stay + self.spend
+        return self.transport + self.last_leg + self.stay + self.spend
 
 
 def _require(trip: TripInputs) -> None:
@@ -101,11 +132,15 @@ def estimate(trip: TripInputs, origin: Origin, dest: Destination, band: Band = "
         return None
     km = distance_km(origin, dest)
     fares = {m: round_trip_estimate(m, km, trip.travellers, band) for m in modes}
-    mode = min(fares, key=fares.get)
+    legs = {m: last_leg_estimate(m, dest, trip.travellers, band) for m in modes}
+    # Cheapest door to door: a cheap flight with a long drive at the end can
+    # lose to a train that stops in town.
+    mode = min(modes, key=lambda m: fares[m] + legs[m])
     rooms = math.ceil(trip.adults / 2)   # two adults a room; children share
     return Estimate(
         mode=mode,
         transport=fares[mode],
+        last_leg=legs[mode],
         stay=trip.nights * rooms * getattr(dest, f"hotel_{band}_inr"),
         spend=(trip.nights + 1) * trip.travellers * dest.daily_spend_inr,
     )

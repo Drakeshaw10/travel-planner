@@ -29,3 +29,13 @@ def after_constraints(state) -> Literal["scorer", "chat"]:
     nothing the user said was rejected. Until then `chat` asks the next question.
     """
     return "scorer" if state.get("phase") == "selection" else "chat"
+
+
+def after_feasibility(state) -> Literal["shortlist", "chat"]:
+    """After `feasibility`: show the shortlist, or explain why nothing fits.
+
+    With no candidate left, feasibility has already set phase back to
+    "constraints" and recorded the cheapest floor; `chat` explains it and asks
+    what to change (a bigger budget, fewer nights, another way to travel).
+    """
+    return "shortlist" if state.get("candidates") else "chat"

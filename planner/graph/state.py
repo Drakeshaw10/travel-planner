@@ -39,6 +39,12 @@ class TravelState(TypedDict):
     # On that turn constraints doesn't move on and chat asks what to change.
     trip_edit_turn: NotRequired[int]
     candidates: NotRequired[list[dict]]  # Candidate, best first
+    # Not in LLD.md: set by feasibility when no candidate fits the budget, so
+    # the chat node can name the cheapest option and suggest what to change.
+    # {"budget_inr", "cheapest_name", "cheapest_floor_inr"}; the name and floor
+    # are None when no candidate can be reached the way the user travels.
+    # The constraints node clears it on the next turn.
+    shortfall: NotRequired[dict | None]
     selected: NotRequired[str]         # dest_id
     transport: NotRequired[list[dict]]   # PricedItem, written by logistics
     stays: NotRequired[list[dict]]       # PricedItem, written by logistics

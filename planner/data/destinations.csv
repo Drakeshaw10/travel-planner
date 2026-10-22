@@ -1,41 +1,41 @@
-id,name,state,lat,lon,settings,moods,interests,tags_avoid,best_months,crowd_level,airport_iata,station_code,road_access,hotel_budget_inr,hotel_mid_inr,hotel_upscale_inr,daily_spend_inr,updated_on
-north-goa,North Goa,Goa,15.494,73.825,beach|forest|heritage|city,romantic|social,food|temples|history|nightlife|wildlife|trekking|water sports|photography,crowds|rain,1|2|3|4|5|11|12,5,GOI,KRMI,true,1500,4000,12000,1500,2026-10-21
-south-goa,South Goa,Goa,15.272,73.958,beach|heritage|city,romantic|social,food|temples|history|nightlife|trekking|water sports|photography,crowds|rain,1|2|3|4|5|11|12,4,GOI,MAO,true,1800,5000,15000,1400,2026-10-21
-gokarna,Gokarna,Karnataka,14.55,74.317,beach,calm|romantic|spiritual,food|temples|water sports|photography,long drives|rain,1|2|3|4|11|12,2,GOI,KT,true,1200,3000,8000,1000,2026-10-21
-varkala,Varkala,Kerala,8.743,76.697,beach,calm|romantic,food|temples|water sports|photography,,1|2|3|12,1,TRV,VAK,true,1500,4000,10000,1200,2026-10-21
-alappuzha,Alappuzha backwaters,Kerala,9.49,76.33,beach|forest|backwaters,calm|romantic,food|temples|wildlife|water sports|photography,,1|2|3|12,2,COK,ALLP,true,1800,5000,14000,1300,2026-10-21
-kumarakom,Kumarakom,Kerala,9.595,76.43,forest|backwaters,calm|romantic,food|temples|wildlife|photography,,1|2|3|12,1,COK,KTYM,true,2000,5500,15000,1400,2026-10-21
-munnar,Munnar,Kerala,10.089,77.06,hills|forest,calm|adventurous|romantic,food|temples|wildlife|trekking|photography,rain,1|2|3|12,3,COK,,true,1800,4500,12000,1200,2026-10-21
-wayanad,Wayanad,Kerala,11.626,76.089,hills|forest,calm|romantic,food|temples|wildlife|trekking|photography,,1|2|3|4|11|12,2,CCJ,NIL,true,1800,4500,12000,1200,2026-10-21
-coorg,Coorg (Madikeri),Karnataka,12.421,75.74,hills,calm|romantic,trekking|photography,rain,1|2|3|4|11|12,3,CNN,,true,2000,5000,14000,1300,2026-10-21
-ooty,Ooty,Tamil Nadu,11.41,76.7,hills|forest,romantic,food|temples|trekking|photography,crowds,1|2|3|4|12,4,CJB,MTP,true,1500,4000,10000,1200,2026-10-21
-kodaikanal,Kodaikanal,Tamil Nadu,10.23,77.48,hills,calm|adventurous|romantic,food|temples|wildlife|trekking|photography,,1|2|3|4,3,IXM,KQN,true,1500,3500,9000,1100,2026-10-21
-hampi,Hampi,Karnataka,15.334,76.462,heritage,spiritual,food|temples|history|trekking|photography,crowds|long drives|heat,1|2|6|8|9|10|11|12,4,HBX,HPT,true,1000,2500,8000,900,2026-10-21
-mysuru,Mysuru,Karnataka,12.309,76.653,heritage|city,social,food|temples|history|nightlife|wildlife|photography,crowds,1|2|6|9|11|12,5,MYQ,MYS,true,1200,3000,9000,1000,2026-10-21
-puducherry,Puducherry,Puducherry,11.934,79.829,beach|forest|city,romantic|social,food|temples|nightlife|wildlife|water sports|photography,crowds,1|2|3|4|7|8|9,5,PNY,PDY,true,1500,4000,10000,1200,2026-10-21
-mahabalipuram,Mahabalipuram,Tamil Nadu,12.62,80.194,heritage,calm,food|temples|history|photography,,1|2|3|4|7|8|9,2,MAA,CGL,true,1500,3500,9000,1000,2026-10-21
-havelock,Havelock Island (Andamans),Andaman and Nicobar Islands,11.96,93.0,beach,calm|romantic|adventurous,food|water sports|photography,,1|2|3|4|12,1,IXZ,,false,3000,7000,18000,1800,2026-10-21
-manali,Manali,Himachal Pradesh,32.243,77.189,hills|forest,adventurous|romantic,food|temples|wildlife|trekking|photography|wellness,crowds|cold,5|6|9|10,4,KUU,BJPL,true,1500,4000,12000,1300,2026-10-21
-kasol,Kasol,Himachal Pradesh,32.01,77.315,hills|forest,calm|adventurous|romantic,wildlife|trekking|photography,cold,3|5|6|10|11|12,3,KUU,,true,800,2500,6000,900,2026-10-21
-mcleodganj,McLeod Ganj,Himachal Pradesh,32.239,76.324,hills,adventurous|romantic|spiritual,food|temples|trekking|photography|wellness,crowds,3|4|5|6|10|11,4,DHM,NGRT,true,1000,3000,8000,1000,2026-10-21
-shimla,Shimla,Himachal Pradesh,31.103,77.172,hills|forest|heritage,romantic,food|history|wildlife|trekking|photography,crowds|cold,3|4|5|6|9|10|11,5,IXC,SML,true,1500,4000,12000,1200,2026-10-21
-rishikesh,Rishikesh,Uttarakhand,30.108,78.297,forest,spiritual|adventurous,food|temples|wildlife|photography,crowds,1|2|3|4|9|10|11|12,4,DED,RKSH,true,1000,3000,10000,1000,2026-10-21
-nainital,Nainital,Uttarakhand,29.392,79.454,hills,calm|romantic,trekking|photography,cold,2|3|4|5|11|12,3,PGH,KGM,true,1500,4000,10000,1200,2026-10-21
-jim-corbett,Jim Corbett,Uttarakhand,29.549,78.935,forest,calm|adventurous,wildlife|photography,,1|2|3|4|5|6|10|11|12,3,PGH,RMR,true,2000,5000,15000,1800,2026-10-21
-leh,Leh,Ladakh,34.153,77.577,hills|desert|heritage,adventurous|romantic|spiritual,food|temples|history|trekking|photography,crowds|cold,5|6|7|8|9,4,IXL,,true,1500,4000,12000,1500,2026-10-21
-jaipur,Jaipur,Rajasthan,26.915,75.82,heritage|city,social,food|temples|history|nightlife|wildlife|photography,crowds|heat,1|2|3|9|10|11|12,5,JAI,JP,true,1200,3500,15000,1200,2026-10-21
-udaipur,Udaipur,Rajasthan,24.58,73.68,heritage|city,social|romantic,food|temples|history|wildlife|photography,crowds,1|2|3|6|10|11|12,4,UDR,UDZ,true,1500,4500,20000,1300,2026-10-21
-jaisalmer,Jaisalmer,Rajasthan,26.913,70.915,desert|heritage,calm|adventurous|romantic,food|history|photography,heat,1|2|3|11|12,3,JSA,JSM,true,1200,3500,12000,1200,2026-10-21
-ranthambore,Ranthambore,Rajasthan,26.017,76.503,forest,calm|adventurous,wildlife|photography,long drives|heat,1|2|3|9|10|11|12,2,JAI,SWM,true,2000,5000,15000,1800,2026-10-21
-rann-of-kutch,Rann of Kutch,Gujarat,23.758,69.511,desert,calm|adventurous|romantic,photography,heat,1|2|9|11|12,1,BHJ,BHUJ,true,1500,4000,10000,1200,2026-10-21
-varanasi,Varanasi,Uttar Pradesh,25.319,83.013,city|heritage,social|spiritual,food|temples|history|nightlife|photography,crowds|heat,1|2|3|10|11|12,5,VNS,BSB,true,1000,3000,9000,1000,2026-10-21
-agra,Agra,Uttar Pradesh,27.18,78.02,heritage|city,social,food|temples|history|wildlife|photography,crowds|heat,1|2|3|10|11|12,5,AGR,AF,true,1200,3500,12000,1000,2026-10-21
-khajuraho,Khajuraho,Madhya Pradesh,24.85,79.925,heritage,calm,temples|history|wildlife|photography,heat,1|2|3|10|11|12,1,HJR,KURJ,true,1200,3000,9000,1000,2026-10-21
-amritsar,Amritsar,Punjab,31.64,74.86,heritage|city,social|spiritual,food|temples|history|photography|wellness,crowds|heat,1|2|3|4|8|9|10|11|12,5,ATQ,ASR,true,1000,3000,9000,1000,2026-10-21
-darjeeling,Darjeeling,West Bengal,27.038,88.263,hills|forest,romantic,food|temples|wildlife|trekking|photography,crowds|cold|rain,3|4|11,5,IXB,NJP,true,1500,4000,10000,1200,2026-10-21
-gangtok,Gangtok,Sikkim,27.33,88.62,hills|forest,calm|romantic,food|temples|wildlife|trekking|photography,rain,3|4|5|10|11|12,3,IXB,NMZ,true,1500,4000,10000,1300,2026-10-21
-shillong,Shillong,Meghalaya,25.582,91.894,hills,romantic,food|temples|trekking|photography,crowds,1|2|3|4|11|12,4,SHL,,true,1500,3500,9000,1100,2026-10-21
-kaziranga,Kaziranga,Assam,26.667,93.35,forest,calm|adventurous,wildlife|photography,rain,1|2|3|11|12,3,JRH,,true,2000,4500,12000,1500,2026-10-21
-lonavala,Lonavala,Maharashtra,18.748,73.407,hills|heritage,calm|adventurous|romantic,temples|history|trekking|photography,rain,1|2|3|5|11|12,2,NMI,LNL,true,1500,4000,12000,1200,2026-10-21
-mahabaleshwar,Mahabaleshwar,Maharashtra,17.925,73.657,hills|heritage,calm|adventurous|romantic|spiritual,temples|history|trekking|photography,rain,1|2|3|4|5|11|12,2,PNQ,STR,true,1500,4000,12000,1200,2026-10-21
-alibaug,Alibaug,Maharashtra,18.64,72.88,beach|heritage,calm|romantic,history|trekking|water sports|photography,rain,1|2|3|5|10|11|12,2,NMI,ROHA,true,2000,5000,14000,1300,2026-10-21
+id,name,state,lat,lon,settings,moods,interests,tags_avoid,best_months,crowd_level,airport_iata,station_code,road_access,airport_road_km,station_road_km,hotel_budget_inr,hotel_mid_inr,hotel_upscale_inr,daily_spend_inr,updated_on
+north-goa,North Goa,Goa,15.494,73.825,beach|forest|heritage|city,romantic|social,food|temples|history|nightlife|wildlife|trekking|water sports|photography,crowds|rain,1|2|3|4|5|11|12,5,GOI,KRMI,true,36,14,1500,4000,12000,1500,2026-10-22
+south-goa,South Goa,Goa,15.272,73.958,beach|heritage|city,romantic|social,food|temples|history|nightlife|trekking|water sports|photography,crowds|rain,1|2|3|4|5|11|12,4,GOI,MAO,true,35,2,1800,5000,15000,1400,2026-10-22
+gokarna,Gokarna,Karnataka,14.55,74.317,beach,calm|romantic|spiritual,food|temples|water sports|photography,long drives|rain,1|2|3|4|11|12,2,GOI,KT,true,154,32,1200,3000,8000,1000,2026-10-22
+varkala,Varkala,Kerala,8.743,76.697,beach,calm|romantic,food|temples|water sports|photography,,1|2|3|12,1,TRV,VAK,true,47,4,1500,4000,10000,1200,2026-10-22
+alappuzha,Alappuzha backwaters,Kerala,9.49,76.33,beach|forest|backwaters,calm|romantic,food|temples|wildlife|water sports|photography,,1|2|3|12,2,COK,ALLP,true,95,2,1800,5000,14000,1300,2026-10-22
+kumarakom,Kumarakom,Kerala,9.595,76.43,forest|backwaters,calm|romantic,food|temples|wildlife|photography,,1|2|3|12,1,COK,KTYM,true,84,13,2000,5500,15000,1400,2026-10-22
+munnar,Munnar,Kerala,10.089,77.06,hills|forest,calm|adventurous|romantic,food|temples|wildlife|trekking|photography,rain,1|2|3|12,3,COK,,true,110,,1800,4500,12000,1200,2026-10-22
+wayanad,Wayanad,Kerala,11.626,76.089,hills|forest,calm|romantic,food|temples|wildlife|trekking|photography,,1|2|3|4|11|12,2,CCJ,NIL,true,92,89,1800,4500,12000,1200,2026-10-22
+coorg,Coorg (Madikeri),Karnataka,12.421,75.74,hills,calm|romantic,trekking|photography,rain,1|2|3|4|11|12,3,CNN,,true,90,,2000,5000,14000,1300,2026-10-22
+ooty,Ooty,Tamil Nadu,11.41,76.7,hills|forest,romantic,food|temples|trekking|photography,crowds,1|2|3|4|12,4,CJB,MTP,true,98,61,1500,4000,10000,1200,2026-10-22
+kodaikanal,Kodaikanal,Tamil Nadu,10.23,77.48,hills,calm|adventurous|romantic,food|temples|wildlife|trekking|photography,long drives,1|2|3|4,3,IXM,KQN,true,140,91,1500,3500,9000,1100,2026-10-22
+hampi,Hampi,Karnataka,15.334,76.462,heritage,spiritual,food|temples|history|trekking|photography,crowds|long drives|heat,1|2|6|8|9|10|11|12,4,HBX,HPT,true,168,13,1000,2500,8000,900,2026-10-22
+mysuru,Mysuru,Karnataka,12.309,76.653,heritage|city,social,food|temples|history|nightlife|wildlife|photography,crowds,1|2|6|9|11|12,5,MYQ,MYS,true,11,2,1200,3000,9000,1000,2026-10-22
+puducherry,Puducherry,Puducherry,11.934,79.829,beach|forest|city,romantic|social,food|temples|nightlife|wildlife|water sports|photography,crowds,1|2|3|4|7|8|9,5,PNY,PDY,true,8,2,1500,4000,10000,1200,2026-10-22
+mahabalipuram,Mahabalipuram,Tamil Nadu,12.62,80.194,heritage,calm,food|temples|history|photography,,1|2|3|4|7|8|9,2,MAA,CGL,true,56,29,1500,3500,9000,1000,2026-10-22
+havelock,Havelock Island (Andamans),Andaman and Nicobar Islands,11.96,93.0,beach,calm|romantic|adventurous,food|water sports|photography,,1|2|3|4|12,1,IXZ,,false,70,,3000,7000,18000,1800,2026-10-22
+manali,Manali,Himachal Pradesh,32.243,77.189,hills|forest,adventurous|romantic,food|temples|wildlife|trekking|photography|wellness,crowds|cold,5|6|9|10,4,KUU,BJPL,true,50,179,1500,4000,12000,1300,2026-10-22
+kasol,Kasol,Himachal Pradesh,32.01,77.315,hills|forest,calm|adventurous|romantic,wildlife|trekking|photography,cold,3|5|6|10|11|12,3,KUU,,true,31,,800,2500,6000,900,2026-10-22
+mcleodganj,McLeod Ganj,Himachal Pradesh,32.239,76.324,hills,adventurous|romantic|spiritual,food|temples|trekking|photography|wellness,crowds,3|4|5|6|10|11,4,DHM,NGRT,true,17,29,1000,3000,8000,1000,2026-10-22
+shimla,Shimla,Himachal Pradesh,31.103,77.172,hills|forest|heritage,romantic,food|history|wildlife|trekking|photography,crowds|cold,3|4|5|6|9|10|11,5,IXC,SML,true,115,1,1500,4000,12000,1200,2026-10-22
+rishikesh,Rishikesh,Uttarakhand,30.108,78.297,forest,spiritual|adventurous,food|temples|wildlife|photography,crowds,1|2|3|4|9|10|11|12,4,DED,RKSH,true,19,1,1000,3000,10000,1000,2026-10-22
+nainital,Nainital,Uttarakhand,29.392,79.454,hills,calm|romantic,trekking|photography,cold,2|3|4|5|11|12,3,PGH,KGM,true,77,44,1500,4000,10000,1200,2026-10-22
+jim-corbett,Jim Corbett,Uttarakhand,29.549,78.935,forest,calm|adventurous,wildlife|photography,long drives,1|2|3|4|5|6|10|11|12,3,PGH,RMR,true,122,42,2000,5000,15000,1800,2026-10-22
+leh,Leh,Ladakh,34.153,77.577,hills|desert|heritage,adventurous|romantic|spiritual,food|temples|history|trekking|photography,crowds|cold,5|6|7|8|9,4,IXL,,true,9,,1500,4000,12000,1500,2026-10-22
+jaipur,Jaipur,Rajasthan,26.915,75.82,heritage|city,social,food|temples|history|nightlife|wildlife|photography,crowds|heat,1|2|3|9|10|11|12,5,JAI,JP,true,14,4,1200,3500,15000,1200,2026-10-22
+udaipur,Udaipur,Rajasthan,24.58,73.68,heritage|city,social|romantic,food|temples|history|wildlife|photography,crowds,1|2|3|6|10|11|12,4,UDR,UDZ,true,25,4,1500,4500,20000,1300,2026-10-22
+jaisalmer,Jaisalmer,Rajasthan,26.913,70.915,desert|heritage,calm|adventurous|romantic,food|history|photography,heat,1|2|3|11|12,3,JSA,JSM,true,7,2,1200,3500,12000,1200,2026-10-22
+ranthambore,Ranthambore,Rajasthan,26.017,76.503,forest,calm|adventurous,wildlife|photography,long drives|heat,1|2|3|9|10|11|12,2,JAI,SWM,true,149,1,2000,5000,15000,1800,2026-10-22
+rann-of-kutch,Rann of Kutch,Gujarat,23.758,69.511,desert,calm|adventurous|romantic,photography,heat,1|2|9|11|12,1,BHJ,BHUJ,true,72,78,1500,4000,10000,1200,2026-10-22
+varanasi,Varanasi,Uttar Pradesh,25.319,83.013,city|heritage,social|spiritual,food|temples|history|nightlife|photography,crowds|heat,1|2|3|10|11|12,5,VNS,BSB,true,25,4,1000,3000,9000,1000,2026-10-22
+agra,Agra,Uttar Pradesh,27.18,78.02,heritage|city,social,food|temples|history|wildlife|photography,crowds|heat,1|2|3|10|11|12,5,AGR,AF,true,7,1,1200,3500,12000,1000,2026-10-22
+khajuraho,Khajuraho,Madhya Pradesh,24.85,79.925,heritage,calm,temples|history|wildlife|photography,heat,1|2|3|10|11|12,1,HJR,KURJ,true,5,8,1200,3000,9000,1000,2026-10-22
+amritsar,Amritsar,Punjab,31.64,74.86,heritage|city,social|spiritual,food|temples|history|photography|wellness,crowds|heat,1|2|3|4|8|9|10|11|12,5,ATQ,ASR,true,11,1,1000,3000,9000,1000,2026-10-22
+darjeeling,Darjeeling,West Bengal,27.038,88.263,hills|forest,romantic,food|temples|wildlife|trekking|photography,crowds|cold|rain,3|4|11,5,IXB,NJP,true,73,73,1500,4000,10000,1200,2026-10-22
+gangtok,Gangtok,Sikkim,27.33,88.62,hills|forest,calm|romantic,food|temples|wildlife|trekking|photography,long drives|rain,3|4|5|10|11|12,3,IXB,NMZ,true,131,126,1500,4000,10000,1300,2026-10-22
+shillong,Shillong,Meghalaya,25.582,91.894,hills,romantic,food|temples|trekking|photography,crowds,1|2|3|4|11|12,4,SHL,,true,34,,1500,3500,9000,1100,2026-10-22
+kaziranga,Kaziranga,Assam,26.667,93.35,forest,calm|adventurous,wildlife|photography,rain,1|2|3|11|12,3,JRH,,true,86,,2000,4500,12000,1500,2026-10-22
+lonavala,Lonavala,Maharashtra,18.748,73.407,hills|heritage,calm|adventurous|romantic,temples|history|trekking|photography,rain,1|2|3|5|11|12,2,NMI,LNL,true,66,0,1500,4000,12000,1200,2026-10-22
+mahabaleshwar,Mahabaleshwar,Maharashtra,17.925,73.657,hills|heritage,calm|adventurous|romantic|spiritual,temples|history|trekking|photography,long drives|rain,1|2|3|4|5|11|12,2,PNQ,STR,true,130,60,1500,4000,12000,1200,2026-10-22
+alibaug,Alibaug,Maharashtra,18.64,72.88,beach|heritage,calm|romantic,history|trekking|water sports|photography,rain,1|2|3|5|10|11|12,2,NMI,ROHA,true,68,48,2000,5000,14000,1300,2026-10-22

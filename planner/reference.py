@@ -9,6 +9,7 @@ as LLD.md describes; the fare tables are only ever read from here.
 """
 
 import csv
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -85,17 +86,20 @@ def flight_bands() -> tuple[FlightBand, ...]:
     return tuple(sorted(bands, key=lambda b: b.max_km))
 
 
-def find_origin(name: str | None) -> Origin | None:
+def find_origin(name: str | None, rows: Sequence[Origin] | None = None) -> Origin | None:
     """Match the user's free-text origin ("Bangalore", " pune ") to an Origin row.
 
     Compares lower-cased names and aliases exactly. A fuzzy match could quietly
     pick the wrong city, and a wrong origin means every price is wrong, so an
     unknown city returns None and the caller asks the user instead.
+
+    `rows` lets the graph nodes search the origins they were given (Neon in
+    the app, the CSV in tests); it defaults to origins.csv.
     """
     if not name:
         return None
     wanted = name.strip().lower()
-    for origin in origins():
+    for origin in (origins() if rows is None else rows):
         if wanted == origin.city.lower() or wanted in origin.aliases:
             return origin
     return None

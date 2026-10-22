@@ -13,7 +13,7 @@ import streamlit as st
 from langchain_core.messages import AIMessageChunk, HumanMessage
 from langgraph.types import Command
 
-from planner.db import get_checkpointer
+from planner.db import get_checkpointer, load_destinations, load_origins
 from planner.graph.build import STREAMING_NODES, build_graph
 from planner.graph.nodes.chat import CHANGE_DETAILS, CHANGE_DETAILS_TEXT
 from planner.llm_errors import user_message
@@ -37,7 +37,10 @@ def get_graph():
     Sharing is safe because the compiled graph holds no per-user data. Each
     trip's state is stored in Postgres under its own thread_id.
     """
-    return build_graph(get_llm(), get_checkpointer())
+    # The reference rows come from Neon (LLD.md "Database schema"), read
+    # through planner/db.py's hourly cache.
+    return build_graph(get_llm(), get_checkpointer(),
+                       destinations=load_destinations, origins=load_origins)
 
 
 def current_trip_id() -> str:

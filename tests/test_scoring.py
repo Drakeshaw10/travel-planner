@@ -13,7 +13,7 @@ def place(id="somewhere", **fields) -> Destination:
     row = {"id": id, "name": id.title(), "state": "Kerala", "lat": 10.0, "lon": 76.0,
            "settings": ["beach"], "moods": ["calm"], "interests": ["food"], "tags_avoid": [],
            "best_months": [11, 12, 1, 2], "crowd_level": 3, "airport_iata": "COK",
-           "station_code": None, "road_access": True, "hotel_budget_inr": 1500,
+           "station_code": None, "road_access": True, "airport_road_km": 30, "hotel_budget_inr": 1500,
            "hotel_mid_inr": 4000, "hotel_upscale_inr": 10000, "daily_spend_inr": 1200,
            "updated_on": "2026-10-21"}
     return Destination.model_validate({**row, **fields})

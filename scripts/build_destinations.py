@@ -46,6 +46,9 @@ class LiveFetcher:
     def stations(self):
         return sources.stations(self.http)
 
+    def road_km(self, start, end):
+        return sources.road_km(self.http, self.key, start, end)
+
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Build destinations.csv from public data.")

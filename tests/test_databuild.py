@@ -7,6 +7,7 @@ from datetime import date
 import httpx
 import pytest
 
+from planner.geo import route_km
 from planner.models import Destination
 from scripts.destinations import build, rules, sources
 from scripts.destinations.http import CachedHttp, OfflineMiss
@@ -194,6 +195,7 @@ class FakeFetcher:
     def counts(self, lat, lon): return counts(food=50, peaks=4, spa=1)
     def airports(self): return AIRPORTS
     def stations(self): return STATIONS
+    def road_km(self, start, end): return route_km(*start, *end)  # the old 1.3 x straight-line estimate
 
 
 SEEDS = [{"id": "hill-town", "name": "Hill Town", "state": "Kerala", "wikipedia": "Hill Town"},
@@ -329,3 +331,78 @@ def test_place_counts_count_only_named_heritage():
     found = sources.place_counts(_FakePlacesHttp(), "key", 12.3, 76.6)
     assert found["heritage"] == 1   # unnamed historic buildings don't count
     assert found["food"] == 3       # every other group counts everything
+
+
+# --- road distances (the last leg) -------------------------------------------------
+
+def test_build_stores_the_road_distance_from_the_airport_and_station():
+    hill = build.build(SEEDS, PRICES, {}, FakeFetcher(), date(2026, 10, 12))[0][0]
+    airport = next(a for a in AIRPORTS if a.iata == hill.airport_iata)
+    station = next(s for s in STATIONS if s.code == hill.station_code)
+    assert hill.airport_road_km == round(route_km(airport.lat, airport.lon, hill.lat, hill.lon))
+    assert hill.station_road_km == round(route_km(station.lat, station.lon, hill.lat, hill.lon))
+
+
+def test_no_station_means_no_station_distance():
+    overrides = {"hill-town": [build.Override("station_code", "", "no trains")]}
+    hill = build.build(SEEDS, PRICES, overrides, FakeFetcher(), date(2026, 10, 12))[0][0]
+    assert hill.station_code is None and hill.station_road_km is None
+
+
+def test_station_override_measures_from_that_station():
+    other = next(s for s in STATIONS if s.code != "JN")
+    overrides = {"hill-town": [build.Override("station_code", other.code, "the practical station")]}
+    hill = build.build(SEEDS, PRICES, overrides, FakeFetcher(), date(2026, 10, 12))[0][0]
+    assert hill.station_road_km == round(route_km(other.lat, other.lon, hill.lat, hill.lon))
+
+
+def test_unroutable_airport_needs_an_override():
+    class Island(FakeFetcher):
+        def road_km(self, start, end): return None
+
+    with pytest.raises(ValueError, match="airport_road_km override"):
+        build.build(SEEDS, PRICES, {}, Island(), date(2026, 10, 12))
+    ferry = {sid: [build.Override("airport_road_km", "70", "ferry"),
+                   build.Override("station_code", "", "island")] for sid in ("hill-town", "lake-town")}
+    hill = build.build(SEEDS, PRICES, ferry, Island(), date(2026, 10, 12))[0][0]
+    assert hill.airport_road_km == 70
+
+
+class _FakeRoutingHttp:
+    """Routing fails from a point off the road network until it is snapped to a street."""
+
+    def __init__(self):
+        self.calls = []
+
+    def get_json(self, url, params):
+        self.calls.append(url)
+        if url == sources.GEOAPIFY_REVERSE:
+            return {"results": [{"lat": float(params["lat"]) + 0.01, "lon": float(params["lon"])}]}
+        if params["waypoints"].startswith("26.681,"):     # the runway point
+            request = httpx.Request("GET", url)
+            raise httpx.HTTPStatusError("400", request=request, response=httpx.Response(400, request=request))
+        return {"features": [{"properties": {"distance": 73000}}]}
+
+
+def test_road_km_snaps_to_the_nearest_street_when_a_point_is_off_road():
+    http = _FakeRoutingHttp()
+    assert sources.road_km(http, "key", (26.681, 88.329), (27.038, 88.263)) == 73.0
+    assert http.calls.count(sources.GEOAPIFY_REVERSE) == 2   # both ends snapped, then routed again
+
+
+def test_road_km_is_none_when_even_the_street_is_unroutable():
+    class NoRoad(_FakeRoutingHttp):
+        def get_json(self, url, params):
+            if url == sources.GEOAPIFY_ROUTING:
+                request = httpx.Request("GET", url)
+                raise httpx.HTTPStatusError("400", request=request, response=httpx.Response(400, request=request))
+            return super().get_json(url, params)
+
+    assert sources.road_km(NoRoad(), "key", (11.6, 92.7), (11.96, 93.0)) is None
+
+
+def test_station_and_its_distance_go_together():
+    with pytest.raises(ValueError, match="station_road_km"):
+        Destination.model_validate({**build.to_csv_row(build.build(SEEDS, PRICES, {}, FakeFetcher(),
+                                                                   date(2026, 10, 12))[0][0]),
+                                    "station_road_km": ""})

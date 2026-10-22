@@ -171,6 +171,11 @@ class Destination(BaseModel):
     airport_iata: str = Field(pattern=r"^[A-Z]{3}$")
     station_code: str | None = Field(None, pattern=r"^[A-Z]{2,5}$")
     road_access: bool
+    # The last leg, by road, from the airport and from the station (Geoapify
+    # Routing at build time). Not in LLD.md's schema: pricing charges for it
+    # and treats an arrival point over 200 km away as impractical.
+    airport_road_km: int = Field(ge=0)
+    station_road_km: int | None = Field(None, ge=0)
     hotel_budget_inr: int = Field(gt=0)
     hotel_mid_inr: int = Field(gt=0)
     hotel_upscale_inr: int = Field(gt=0)
@@ -182,10 +187,11 @@ class Destination(BaseModel):
     def _lists(cls, value):
         return _split_list(value)
 
-    @field_validator("station_code", mode="before")
+    @field_validator("station_code", "station_road_km", mode="before")
     @classmethod
     def _blank_is_none(cls, value):
-        return value or None
+        # 0 km is a real distance (the station is in town): only blanks are None.
+        return None if value in ("", None) else value
 
     @field_validator("best_months")
     @classmethod
@@ -193,6 +199,12 @@ class Destination(BaseModel):
         if any(m < 1 or m > 12 for m in value) or len(set(value)) != len(value):
             raise ValueError("best_months must be distinct months from 1 to 12")
         return value
+
+    @model_validator(mode="after")
+    def _station_has_a_distance(self) -> Self:
+        if (self.station_code is None) != (self.station_road_km is None):
+            raise ValueError("station_code and station_road_km go together: both set or both blank")
+        return self
 
     @model_validator(mode="after")
     def _bands_in_order(self) -> Self:

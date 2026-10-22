@@ -22,8 +22,9 @@ from planner.models import Destination, Origin
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# LLD.md's tables plus the two columns added in Phase 4 Step 1: road_access
-# (false for islands, so no bus fare is offered) and origin aliases ("bombay").
+# LLD.md's tables plus columns added in Phase 4: road_access (false for
+# islands, so no bus fare is offered), origin aliases ("bombay"), and the
+# airport and station road distances (the last leg, priced by planner/pricing.py).
 # `if not exists` makes the script safe to run again; it never changes an
 # existing table, so a later column change needs its own `alter table`.
 SCHEMA = """
@@ -42,6 +43,8 @@ create table if not exists destinations (
   airport_iata      text,
   station_code      text,
   road_access       boolean not null default true,
+  airport_road_km   int not null,
+  station_road_km   int,
   hotel_budget_inr  int not null,
   hotel_mid_inr     int not null,
   hotel_upscale_inr int not null,
@@ -58,6 +61,13 @@ create table if not exists origins (
   station_code  text,
   aliases       text[] not null default '{}'
 );
+
+-- Added 2026-10-22, after the table was first created on Neon `dev`: the last
+-- leg by road. `if not exists` makes this a no-op on a table created above.
+-- No `not null` here: existing rows have no value until the upsert fills them,
+-- and the model (planner.models.Destination) already rejects a missing one.
+alter table destinations add column if not exists airport_road_km int;
+alter table destinations add column if not exists station_road_km int;
 """
 
 

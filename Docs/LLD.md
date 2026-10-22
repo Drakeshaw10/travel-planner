@@ -126,6 +126,8 @@ class TravelState(TypedDict):
     # Added in Phase 3:
     trip_problems: NotRequired[list[str]]      # why constraints rejected a value this turn
     trip_edit_turn: NotRequired[int]           # user turn on which "Change trip details" was clicked
+    # Added in Phase 4:
+    shortfall: NotRequired[dict | None]        # feasibility: nothing fits; budget and the cheapest floor
 ```
 
 Logistics and experience run in parallel but write different keys, so no reducer is needed beyond `add_messages`.
@@ -139,10 +141,12 @@ Thirteen nodes; only `chat` and `writer` stream text to the user, so `app.py` fi
 | `greet` | nothing | greeting message, `phase=discovery` | none | none |
 | `wait_for_user` | nothing | the user's `HumanMessage`, `user_turns + 1`; for the "Change trip details" action also `phase=constraints`, `trip_edit_turn` | `interrupt("waiting_for_user")` | none |
 | `profiler` | last 10 messages, `preferences` | merged `preferences`; `phase=constraints` once complete or after 6 turns | LLM | `with_structured_output(Preferences)` |
-| `constraints` | last 10 messages, `trip`, today's date | merged `trip`, `trip_problems` (past start dates are dropped and explained); `phase=selection` once nothing is missing, no problem is open and it isn't the edit turn | LLM | `with_structured_output(TripInputs)` |
-| `chat` | `phase`, `preferences`, `trip.missing()`, `trip_problems`, `trip_edit_turn` | the next question as an `AIMessage` | LLM | streamed reply, one question at a time; instructions built per turn by `build_prompt()` |
-| `scorer` | `preferences`, `trip.start_date`, `destinations` table | top 10 `candidates` | `scoring.rank()` | none |
-| `feasibility` | `candidates`, `trip`, `origins` table | top 5 that fit the budget, each with `floor_inr` and `typical_inr` | `pricing.cost_floor()` | none |
+| `constraints` | last 10 messages, `trip`, today's date | merged `trip`, `trip_problems` (past start dates and origin cities not in `origins` are dropped and explained; a known alias is stored as the city's name), `shortfall=None`; `phase=selection` once nothing is missing, no problem is open and it isn't the edit turn | LLM | `with_structured_output(TripInputs)` |
+| `chat` | `phase`, `preferences`, `trip.missing()`, `trip_problems`, `trip_edit_turn`, `shortfall` | the next question as an `AIMessage` | LLM | streamed reply, one question at a time; instructions built per turn by `build_prompt()` |
+| `scorer` | `preferences`, `trip.start_date`, `destinations` table | top 10 `candidates`, plus any tied with the 10th | `scoring.rank()` | none |
+| `feasibility` | `candidates`, `trip`, `origins` table | top 5 that fit the budget (best score first, equal scores cheapest floor first), each with `floor_inr` and `typical_inr`; if none fits, `candidates=[]`, `phase=constraints` and `shortfall` (the cheapest floor, for chat to explain) | `pricing.estimate()` | none |
+
+The scorer and feasibility nodes get the `destinations` and `origins` rows through functions passed to `build_graph()`. `app.py` passes Neon readers (`planner/db.py`, cached for an hour; an empty table raises instead of giving an empty shortlist); tests use the defaults, which read the same rows from the CSVs.
 | `shortlist` | `candidates`, `preferences` | `reason` per candidate | LLM | one structured call for all reasons |
 | `pick` | `candidates` | `selected`, `phase=planning` | `interrupt({"type": "shortlist", "candidates": [...]})` | none |
 | `logistics` | `trip`, `selected`, `budget_feedback` | `transport`, `stays` | flights, hotels, trains tools | none |
@@ -267,12 +271,12 @@ Rules the formula needs that the table above doesn't state (Phase 4 Step 4):
 
 | Rule | Why |
 | --- | --- |
-| `modes_available()`: no flight under 200 km straight-line or when both ends use the same airport; no train when the destination has no `station_code`; no bus when `road_access` is false or the road trip is over 1,000 km | Otherwise the floor could be a flight from Kochi to Alappuzha or a bus to the Andamans |
+| `modes_available()`: no flight under 200 km straight-line or when both ends use the same airport; no train when the destination has no `station_code`; no bus when `road_access` is false or the road trip is over 1,000 km; **no flight or train whose airport or station is over 200 km by road from the destination** (`LAST_LEG_MAX_KM`, the user's rule; no destination is that far today) | Otherwise the floor could be a flight from Kochi to Alappuzha or a bus to the Andamans |
 | If no allowed mode reaches the destination, `estimate()` returns `None` and feasibility drops it | "Unreachable" is not the same as "too expensive" |
 | The band sets the travel class too: budget = sleeper / ordinary bus, mid = 3A / AC sleeper, upscale = 2A / AC sleeper; flights are economy in every band | A "typical" trip in a mid hotel rarely uses sleeper class |
 | Children pay full fare | A slightly high floor is safer than one that is too low |
 | `daily_spend_items()` splits `daily_spend_inr` 60/40 into food and local transport, one pair per day | Two honest lines instead of one; the split is an assumption |
-| Not counted: the last leg from the station or airport to the destination | Not in the reference data yet; the floor is a little low for remote places |
+| The last leg, airport or station to the destination, is priced at the bus fare for the band (ordinary / AC) over `airport_road_km` or `station_road_km`, return, per traveller; 10 km or less is free (daily spend covers local transport); a bus has no last leg. The cheapest mode is chosen door to door | Road distances measured by Geoapify Routing at build time. Ferries (Havelock) are priced as road, so they come out low |
 
 `typical_inr` is the same sum with the mid hotel band, and the shortlist shows the range floor to typical. If no candidate fits, feasibility sets `phase` back to `constraints` and the chat node names the cheapest floor found, then suggests a bigger budget, fewer nights or another travel mode.
 
