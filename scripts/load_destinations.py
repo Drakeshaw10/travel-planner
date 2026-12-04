@@ -2,6 +2,7 @@
 
     uv run python -m scripts.load_destinations             # create tables if missing, then sync
     uv run python -m scripts.load_destinations --dry-run   # do everything, then roll back
+    uv run python -m scripts.load_destinations --secret DATABASE_URL_MAIN   # the Neon main branch
 
 Run it after rebuilding or editing the CSVs, once per Neon branch (the local
 DATABASE_URL points at `dev`; `main` is the deployed app's). The CSVs in git
@@ -114,6 +115,11 @@ def load(conn: psycopg.Connection, destinations, origins) -> dict[str, tuple[int
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Copy destinations and origins into Neon.")
     parser.add_argument("--dry-run", action="store_true", help="roll back instead of committing")
+    # The local DATABASE_URL is the Neon `dev` branch. To load another branch
+    # (the deployed app's `main`), put its connection string in secrets.toml
+    # under another name and pass that name, so it never goes on a command line.
+    parser.add_argument("--secret", default="DATABASE_URL",
+                        help="secrets.toml key holding the connection string (default: DATABASE_URL)")
     args = parser.parse_args(argv)
 
     # Validate first: a bad CSV row stops here, before touching the database.
@@ -122,7 +128,10 @@ def main(argv=None) -> int:
     secrets = tomllib.loads((ROOT / ".streamlit" / "secrets.toml").read_text(encoding="utf-8"))
     # prepare_threshold=None: Neon's pooled endpoint (PgBouncer) can't keep
     # server-side prepared statements, the same reason as in planner/db.py.
-    with psycopg.connect(secrets["DATABASE_URL"], prepare_threshold=None) as conn:
+    if args.secret not in secrets:
+        print(f"{args.secret} is not in .streamlit/secrets.toml", file=sys.stderr)
+        return 2
+    with psycopg.connect(secrets[args.secret], prepare_threshold=None) as conn:
         # One transaction: either both tables match the CSVs, or nothing changed.
         with conn.transaction() as tx:
             result = load(conn, destinations, origins)

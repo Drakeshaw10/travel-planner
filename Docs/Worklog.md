@@ -19,14 +19,14 @@ Companion docs: [Architecture.md](Architecture.md), [HLD.md](HLD.md), [LLD.md](L
 
 ## Current status
 
-_Last updated: 2026-10-22_
+_Last updated: 2026-12-04_
 
 | Item | State |
 | --- | --- |
 | Phase | Phase 4 (destination shortlist): **Phase 4 done** (Steps 1–7, 2026-10-22): shortlist with reasons, prices and Pick, checked with the real model, Neon and a browser. Phases 0–3 done |
 | Branches | Work happens on `dev`; `main` deploys to Streamlit Cloud on push. `dev` = `origin/dev` = `6be68ab`; `main` = `origin/main` = `bf58edf` |
-| Last commit | `ab184ab` "Phase 4 step 6: shortlist reasons, Pick button and shortlist cards" on `dev` (2026-10-22), after `6643cf4`, `f19a908`, `58509e4`, `7361e40`, `98395b9`. None pushed; `dev` is 6 ahead of `origin/dev` |
-| Uncommitted | Step 7: `tests/test_integration.py`, this file |
+| Last commit | `4fb7800` "Phase 4 step 7: shortlist integration test and browser check" on `dev` (2026-10-22), after `ab184ab`, `6643cf4`, `f19a908`, `58509e4`, `7361e40`, `98395b9` (Steps 6 to 1). None pushed; `dev` is 7 ahead of `origin/dev` |
+| Uncommitted | `scripts/load_destinations.py` (`--secret` option, not yet logged before 2026-12-04; see that entry), this file |
 | Python | 3.12.15 in `.venv` (managed by uv); `requires-python >= 3.12` |
 | Dev packages | pytest 9.1.1, httpx, truststore (`[dependency-groups] dev`) |
 | Key packages | langgraph 1.2.14, langgraph-checkpoint 4.2.0, langgraph-checkpoint-postgres 3.1.2, langchain-core 1.6.6, langchain-openai 1.6.7, streamlit 1.65.0, psycopg 3.3.6, psycopg-pool 3.3.3 |
@@ -45,9 +45,10 @@ The design docs name phases but don't list them all. This table is what can be r
 | 1 | `planner/llm.py` on the HF router with the LLD limits; `app.py` streaming chat sending the last 20 messages; error message and retype on failure; secrets `HF_TOKEN`, `LLM_BASE_URL`, `LLM_MODEL` | Done and committed 2026-10-07 |
 | 2 | LangGraph engine (`graph/state.py`, `graph/build.py`, `nodes/chat.py`, `nodes/orchestrator.py`), `planner/db.py` checkpointer on Neon, trip id in URL, Retry button, AppTest | Done, committed and pushed on `dev` 2026-10-07. Walkthrough: [Phase2-Guide.md](Phase2-Guide.md) |
 | 3 | Profiler and constraints agents, `planner/models.py` (`Preferences`, `TripInputs`); named Phase 3 by the user. Written by Claude at the user's request (Step 1 onward) | Done, committed `81ddea4` (plus `45c8aed`, `6be68ab`) |
-| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Done 2026-10-22 (Steps 1–6 committed, Step 7 uncommitted); not yet merged to `main` |
-| 5 | Not defined in the docs | — |
+| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Done 2026-10-22, all 7 steps committed (`98395b9` … `4fb7800`); not yet pushed or merged to `main` |
+| 5 | Planning (logistics, experience, budget, writer); not yet written up in the docs. Chosen on 2026-12-04 to come before the frontend move | Next |
 | 6 | Live tools: SerpApi flights and hotels, OpenTripMap and Geoapify places | Not started |
+| Frontend move | Replace Streamlit with a FastAPI API (Claude) plus a React + Vite + TypeScript frontend (the user). Decided 2026-12-04, after Phase 5; hosting not chosen yet | Planned |
 
 ### Open issues
 
@@ -1666,3 +1667,32 @@ The user: "yes commit and move on to step 7". Commit Step 6, then run the whole 
 **Next steps**
 1. Push `dev` and merge Phase 4 to `main` when the user asks. **Before merging, run `scripts/load_destinations.py` against the Neon `main` branch** (with its connection string), or the deployed app fails when a trip reaches selection.
 2. Phase 5 (not defined in the docs yet): planning (logistics, experience, budget, writer).
+
+## 2026-12-04: Status check; decision to move off Streamlit (planning only, no code)
+
+**Goal**
+The user asked where the project stands and whether the worklog is kept up to date, then what comes next. They also want to replace Streamlit with a custom frontend of their own.
+
+**Changes**
+- This file: Current status (date, Uncommitted row) and Phase map (Phase 5 row, new "Frontend move" row).
+- No code changed this session.
+
+**Decisions** (the user's answers, 2026-12-04)
+- **Frontend stack:** React + Vite + TypeScript, built as a static single-page app.
+- **Order:** finish **Phase 5 first**, in Streamlit, then do the frontend move. So keep Phase 5's Streamlit UI minimal, because it will be thrown away.
+- **Hosting:** decide later. Build and run locally first, and choose before anything goes to `main`. Streamlit Community Cloud can't host FastAPI, so the deploy target will change. Options discussed: one Render service with FastAPI serving the built frontend, or Vercel plus Render.
+- **Who writes it:** Claude writes the FastAPI API layer, with the reasons explained in comments. The user writes the frontend with guidance, starting from partial files rather than blank ones.
+- This replaces the HLD's "UI and hosting: Streamlit on Community Cloud" choice. The HLD and LLD need updating when the move starts.
+
+**Verification**
+- `git branch -vv`: `dev` at `4fb7800`, 7 ahead of `origin/dev` (`6be68ab`); `main` = `origin/main` = `bf58edf`.
+- Streamlit coupling outside `app.py` and `ui/` is small: `planner/db.py` and `planner/llm.py` use `st.cache_resource`, `st.cache_data` and `st.secrets`. Everything else in `planner/` is plain Python.
+
+**Issues found**
+- `scripts/load_destinations.py` had an uncommitted, unlogged change: a `--secret NAME` option to read another connection string from `secrets.toml` (for example `DATABASE_URL_MAIN` for Neon `main`), and exit code 2 when the key is missing. Who wrote it, and whether it has been run against Neon `main`, isn't recorded. Open; ask the user.
+
+**Next steps**
+1. Ship Phase 4: commit the `--secret` change, run `uv run python -m scripts.load_destinations --secret DATABASE_URL_MAIN` against Neon `main`, push `dev`, and merge to `main` when the user asks.
+2. Phase 5: write up the planning design (logistics, experience, budget, writer nodes and the itinerary state) in the LLD, then build it with minimal Streamlit UI.
+3. Possible groundwork during Phase 5 (cheap, and it helps the move): take `st.secrets` and `st.cache_*` out of `planner/db.py` and `planner/llm.py` so the planner package doesn't import Streamlit.
+4. Then the frontend move: FastAPI endpoints (create or resume trip, send a message with streamed replies, pick, change details), then the React app, then choose hosting.
