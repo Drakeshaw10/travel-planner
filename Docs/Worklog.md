@@ -32,8 +32,8 @@ _Last updated: 2026-12-04_
 | Key packages | langgraph 1.2.14, langgraph-checkpoint 4.2.0, langgraph-checkpoint-postgres 3.1.2, langchain-core 1.6.6, langchain-openai 1.6.7, streamlit 1.65.0, psycopg 3.3.6, psycopg-pool 3.3.3 |
 | Tests | 240 pass + 5 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model); all pass with it (2026-10-22) |
 | LLM | Gemini through its OpenAI-compatible endpoint. **Paid API key since 2026-10-21**; dev still uses `gemini-3.5-flash-lite` only |
-| Database | Neon, pooled endpoint. Branches: **`production`** (renamed from `main` by the user; the deployed app's, still empty) and **`dev`** (recreated by the user on 2026-12-04 after Neon auto-deleted the old one). Local `DATABASE_URL` = new `dev`, which has `destinations` (40) and `origins` (20); checkpoint tables are created on the app's first run. `DATABASE_URL_MAIN` is not in `secrets.toml` yet |
-| Secrets present locally | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `SERPAPI_KEY`, `OPENTRIPMAP_KEY`, `GEOAPIFY_KEY`, `DATABASE_URL` in `.streamlit/secrets.toml` (gitignored) |
+| Database | Neon, pooled endpoint. Branches: **`production`** (renamed from `main`; the deployed app's) and **`dev`** (recreated 2026-12-04 after Neon auto-deleted the old one). Both have `destinations` (40) and `origins` (20) as of 2026-12-04; checkpoint tables are created on each app's first run. Local keys: `DATABASE_URL` = `dev`, `DATABASE_URL_MAIN` = `production` (different endpoints, checked) |
+| Secrets present locally | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `SERPAPI_KEY`, `OPENTRIPMAP_KEY`, `GEOAPIFY_KEY`, `DATABASE_URL`, `DATABASE_URL_MAIN` in `.streamlit/secrets.toml` (gitignored) |
 
 ### Phase map
 
@@ -1748,3 +1748,25 @@ Continue step 1 (load Neon `main`, then merge) once the user added the connectio
 **Next steps**
 1. The user adds the `production` link as `DATABASE_URL_MAIN`. Check that its endpoint differs from `DATABASE_URL`, then load it (`--secret DATABASE_URL_MAIN`, dry run first).
 2. Streamlit Cloud secrets, then merge `dev` into `main` (see the earlier 2026-12-04 entry).
+
+## 2026-12-04: Neon `production` loaded (by Claude)
+
+**Goal**
+Finish the database part of step 1: load the reference tables into the deployed app's database.
+
+**Changes**
+- No code changed. Database: Neon `production` loaded with `uv run python -m scripts.load_destinations --secret DATABASE_URL_MAIN` (a `--dry-run` first).
+
+**Verification**
+- Read-only check first: both keys present and pooled, **different endpoints**. `DATABASE_URL` (`dev`) had `destinations` and `origins`, and `DATABASE_URL_MAIN` (`production`) had no tables. This also confirms that the earlier `dev` load went to `dev`.
+- Dry run: 40 + 20 upserted, rolled back. Real run: same counts, committed. Read-back on production: destinations 40, origins 20.
+
+**Decisions**
+- None new.
+
+**Issues found**
+- None new.
+
+**Next steps**
+1. The user sets Streamlit Cloud secrets: `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` and `DATABASE_URL` (the **production** link). They also choose the deployed model.
+2. Merge `dev` into `main` and push. Then open the live app, take a trip to a shortlist, and check the checkpoint tables appeared on production.
