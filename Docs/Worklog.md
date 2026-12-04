@@ -32,7 +32,7 @@ _Last updated: 2026-12-04_
 | Key packages | langgraph 1.2.14, langgraph-checkpoint 4.2.0, langgraph-checkpoint-postgres 3.1.2, langchain-core 1.6.6, langchain-openai 1.6.7, streamlit 1.65.0, psycopg 3.3.6, psycopg-pool 3.3.3 |
 | Tests | 240 pass + 5 skipped with `uv run pytest -q` (offline). The skipped ones need `RUN_INTEGRATION=1` (real Neon + model); all pass with it (2026-10-22) |
 | LLM | Gemini through its OpenAI-compatible endpoint. **Paid API key since 2026-10-21**; dev still uses `gemini-3.5-flash-lite` only |
-| Database | Neon, pooled endpoint. Local `DATABASE_URL` points at the Neon `dev` branch (new password pasted by the user 2026-10-22). `dev` has the checkpoint tables plus `destinations` (40 rows, with `airport_road_km`/`station_road_km` since 2026-10-22) and `origins` (20 rows); Neon `main` doesn't have them yet |
+| Database | Neon, pooled endpoint. Branches: **`production`** (renamed from `main` by the user; the deployed app's, still empty) and **`dev`** (recreated by the user on 2026-12-04 after Neon auto-deleted the old one). Local `DATABASE_URL` = new `dev`, which has `destinations` (40) and `origins` (20); checkpoint tables are created on the app's first run. `DATABASE_URL_MAIN` is not in `secrets.toml` yet |
 | Secrets present locally | `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL`, `SERPAPI_KEY`, `OPENTRIPMAP_KEY`, `GEOAPIFY_KEY`, `DATABASE_URL` in `.streamlit/secrets.toml` (gitignored) |
 
 ### Phase map
@@ -1721,3 +1721,30 @@ The user: "yes go ahead with step 1". That means commit the `--secret` change, l
 1. The user adds `DATABASE_URL_MAIN` locally. Then run the loader with `--dry-run`, then for real, against Neon `main`.
 2. The user sets the four secrets on Streamlit Cloud and says which model the deployed app should use.
 3. Merge `dev` into `main` and push. Then check the deployed app reaches a shortlist.
+
+## 2026-12-04: Neon `dev` recreated and reloaded (by Claude); production still to load
+
+**Goal**
+Continue step 1 (load Neon `main`, then merge) once the user added the connection strings.
+
+**Changes**
+- No code changed. Database: loaded the new Neon `dev` branch with `uv run python -m scripts.load_destinations` (a `--dry-run` first).
+
+**What happened**
+- The user's first pastes put the production link in `DATABASE_URL`, then the same link in both keys. Read-only checks (table lists, URL comparison; no values printed) showed one empty database in both. The cause: **Neon auto-deleted the old `dev` branch** (the user reports branches made within 30 days are auto-deleted), so the test trips were lost. The 40 destinations and 20 origins were safe in the CSVs.
+- The user recreated `dev`, put its link in `DATABASE_URL`, renamed Neon `main` to **`production`**, and removed `DATABASE_URL_MAIN` from `secrets.toml`.
+
+**Verification**
+- Dry run: 40 + 20 rows upserted, rolled back. Real run: same counts, committed. Read-back: `destinations` 40 (all with `airport_road_km`), `origins` 20.
+- `RUN_INTEGRATION=1 uv run pytest tests/test_load_destinations.py tests/test_graph.py -q`: 20 passed.
+- I couldn't confirm that `DATABASE_URL` is a different endpoint from production, because the production link is no longer in the file to compare with. It was empty before loading, as both new `dev` and `production` would be. Open until `DATABASE_URL_MAIN` is back.
+
+**Decisions**
+- None new. Neon branch names are now `dev` and `production`; `DATABASE_URL_MAIN` stays as the secrets key name.
+
+**Issues found**
+- Neon branch auto-deletion can wipe `dev` again. The user should turn off expiry on `dev` if Neon allows it. If it is deleted again, recreate it and rerun the loader. Open.
+
+**Next steps**
+1. The user adds the `production` link as `DATABASE_URL_MAIN`. Check that its endpoint differs from `DATABASE_URL`, then load it (`--secret DATABASE_URL_MAIN`, dry run first).
+2. Streamlit Cloud secrets, then merge `dev` into `main` (see the earlier 2026-12-04 entry).
