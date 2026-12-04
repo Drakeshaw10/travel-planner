@@ -24,9 +24,9 @@ _Last updated: 2026-12-04_
 | Item | State |
 | --- | --- |
 | Phase | Phase 4 (destination shortlist): **Phase 4 done** (Steps 1–7, 2026-10-22): shortlist with reasons, prices and Pick, checked with the real model, Neon and a browser. Phases 0–3 done |
-| Branches | Work happens on `dev`; `main` deploys to Streamlit Cloud on push. `dev` = `origin/dev` = `6be68ab`; `main` = `origin/main` = `bf58edf` |
-| Last commit | `4fb7800` "Phase 4 step 7: shortlist integration test and browser check" on `dev` (2026-10-22), after `ab184ab`, `6643cf4`, `f19a908`, `58509e4`, `7361e40`, `98395b9` (Steps 6 to 1). None pushed; `dev` is 7 ahead of `origin/dev` |
-| Uncommitted | `scripts/load_destinations.py` (`--secret` option, not yet logged before 2026-12-04; see that entry), this file |
+| Branches | Work happens on `dev`; `main` deploys to Streamlit Cloud on push. `dev` = `origin/dev` = `77e69fb` (pushed 2026-12-04); `main` = `origin/main` = `bf58edf` (Phase 0 only) |
+| Last commit | `77e69fb` "Loader --secret option for other Neon branches; worklog status and frontend plan" on `dev` (2026-12-04), pushed with all of Phase 4 |
+| Uncommitted | This file |
 | Python | 3.12.15 in `.venv` (managed by uv); `requires-python >= 3.12` |
 | Dev packages | pytest 9.1.1, httpx, truststore (`[dependency-groups] dev`) |
 | Key packages | langgraph 1.2.14, langgraph-checkpoint 4.2.0, langgraph-checkpoint-postgres 3.1.2, langchain-core 1.6.6, langchain-openai 1.6.7, streamlit 1.65.0, psycopg 3.3.6, psycopg-pool 3.3.3 |
@@ -1696,3 +1696,28 @@ The user asked where the project stands and whether the worklog is kept up to da
 2. Phase 5: write up the planning design (logistics, experience, budget, writer nodes and the itinerary state) in the LLD, then build it with minimal Streamlit UI.
 3. Possible groundwork during Phase 5 (cheap, and it helps the move): take `st.secrets` and `st.cache_*` out of `planner/db.py` and `planner/llm.py` so the planner package doesn't import Streamlit.
 4. Then the frontend move: FastAPI endpoints (create or resume trip, send a message with streamed replies, pick, change details), then the React app, then choose hosting.
+
+## 2026-12-04: Shipping Phase 4, part 1: committed and pushed `dev` (by Claude); blocked on the Neon `main` URL
+
+**Goal**
+The user: "yes go ahead with step 1". That means commit the `--secret` change, load the reference tables into Neon `main`, push `dev`, and merge to `main`.
+
+**Changes**
+- Commit **`77e69fb`** on `dev` (`git status -sb` checked first; staged diff scanned for key and URL shapes: none). It holds `scripts/load_destinations.py` (`--secret`) and this file.
+- **Pushed `dev`**: `origin/dev` went from `6be68ab` to `77e69fb`, which now includes all of Phase 4.
+
+**Verification**
+- `uv run pytest -q`: 240 passed, 5 skipped.
+- `uv run python -m scripts.load_destinations --secret DATABASE_URL_MAIN` printed "DATABASE_URL_MAIN is not in .streamlit/secrets.toml" and exited 2, as designed. Nothing was written to any database.
+
+**Decisions**
+- None new.
+
+**Issues found**
+- **Blocked:** `DATABASE_URL_MAIN` isn't in `.streamlit/secrets.toml`, so Neon `main` can't be loaded yet. The user needs to add the Neon `main` branch's pooled connection string under that name. Open.
+- **`main` is much further behind than the status table suggested.** `main` = `bf58edf` (Phase 0 plus docs). `dev` is 18 commits ahead, so merging deploys Phases 1–4 for the first time. Before merging, Streamlit Cloud's app settings need `LLM_API_KEY`, `LLM_MODEL`, `LLM_BASE_URL` and `DATABASE_URL` (Neon `main`). The deployed app has never needed the LLM secrets before. The LangGraph checkpoint tables create themselves (`checkpointer.setup()` in `planner/db.py`). Open.
+
+**Next steps**
+1. The user adds `DATABASE_URL_MAIN` locally. Then run the loader with `--dry-run`, then for real, against Neon `main`.
+2. The user sets the four secrets on Streamlit Cloud and says which model the deployed app should use.
+3. Merge `dev` into `main` and push. Then check the deployed app reaches a shortlist.
