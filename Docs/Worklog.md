@@ -24,7 +24,7 @@ _Last updated: 2026-12-04_
 | Item | State |
 | --- | --- |
 | Phase | Phase 4 (destination shortlist): **Phase 4 done** (Steps 1–7, 2026-10-22): shortlist with reasons, prices and Pick, checked with the real model, Neon and a browser. Phases 0–3 done |
-| Branches | Work happens on `dev`; `main` deploys to Streamlit Cloud on push. `dev` = `origin/dev` = `77e69fb` (pushed 2026-12-04); `main` = `origin/main` = `bf58edf` (Phase 0 only) |
+| Branches | Work happens on `dev`; `main` deploys to Streamlit Cloud on push. `main` = `dev` = `2d0b1a7` (merged and pushed 2026-12-04; first deploy of Phases 1–4) |
 | Last commit | `77e69fb` "Loader --secret option for other Neon branches; worklog status and frontend plan" on `dev` (2026-12-04), pushed with all of Phase 4 |
 | Uncommitted | This file |
 | Python | 3.12.15 in `.venv` (managed by uv); `requires-python >= 3.12` |
@@ -45,7 +45,7 @@ The design docs name phases but don't list them all. This table is what can be r
 | 1 | `planner/llm.py` on the HF router with the LLD limits; `app.py` streaming chat sending the last 20 messages; error message and retype on failure; secrets `HF_TOKEN`, `LLM_BASE_URL`, `LLM_MODEL` | Done and committed 2026-10-07 |
 | 2 | LangGraph engine (`graph/state.py`, `graph/build.py`, `nodes/chat.py`, `nodes/orchestrator.py`), `planner/db.py` checkpointer on Neon, trip id in URL, Retry button, AppTest | Done, committed and pushed on `dev` 2026-10-07. Walkthrough: [Phase2-Guide.md](Phase2-Guide.md) |
 | 3 | Profiler and constraints agents, `planner/models.py` (`Preferences`, `TripInputs`); named Phase 3 by the user. Written by Claude at the user's request (Step 1 onward) | Done, committed `81ddea4` (plus `45c8aed`, `6be68ab`) |
-| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Done 2026-10-22, all 7 steps committed (`98395b9` … `4fb7800`); not yet pushed or merged to `main` |
+| 4 | Destination shortlist: reference data, Neon tables, scoring, pricing, scorer/feasibility/shortlist/pick nodes (plan: 2026-10-09 entry) | Done 2026-10-22, all 7 steps committed (`98395b9` … `4fb7800`); merged to `main` and deployed 2026-12-04 |
 | 5 | Planning (logistics, experience, budget, writer); not yet written up in the docs. Chosen on 2026-12-04 to come before the frontend move | Next |
 | 6 | Live tools: SerpApi flights and hotels, OpenTripMap and Geoapify places | Not started |
 | Frontend move | Replace Streamlit with a FastAPI API (Claude) plus a React + Vite + TypeScript frontend (the user). Decided 2026-12-04, after Phase 5; hosting not chosen yet | Planned |
@@ -1770,3 +1770,27 @@ Finish the database part of step 1: load the reference tables into the deployed 
 **Next steps**
 1. The user sets Streamlit Cloud secrets: `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` and `DATABASE_URL` (the **production** link). They also choose the deployed model.
 2. Merge `dev` into `main` and push. Then open the live app, take a trip to a shortlist, and check the checkpoint tables appeared on production.
+
+## 2026-12-04: Phase 4 merged to `main` and deployed (by Claude)
+
+**Goal**
+Finish step 1: merge `dev` into `main` once the user had set the Streamlit Cloud secrets.
+
+**Changes**
+- `main` fast-forwarded from `bf58edf` to `2d0b1a7` (`git merge --ff-only dev`) and pushed. This is the first deploy of Phases 1–4; before this the live app was the Phase 0 hello page.
+- Streamlit Cloud secrets (set by the user): `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` = `gemini-3.5-flash-lite` (the user's choice, the same as dev), and `DATABASE_URL` = the Neon `production` link.
+
+**Verification**
+- `uv run pytest -q` on `dev` before merging: 240 passed, 5 skipped. `main` was an ancestor of `dev`, so no merge commit was needed.
+- `requirements.txt` (used by Streamlit Cloud) lists langgraph 1.2.14, langgraph-checkpoint-postgres 3.1.2, psycopg 3.3.6 with binary and pool, and streamlit 1.65.0, which matches `pyproject.toml`.
+- **Live app not yet checked.** The app's URL isn't recorded in the docs.
+
+**Decisions**
+- Deployed model: `gemini-3.5-flash-lite`.
+
+**Issues found**
+- `pyproject.toml` needs Python >= 3.12. Streamlit Cloud's Python version is set in the app's settings, and if it's older the install fails. Check the deploy log. Open until the live check.
+
+**Next steps**
+1. Check the live app: a trip through to a shortlist, and checkpoint tables created on Neon `production`. Record the app URL here.
+2. Phase 5 design in the LLD.
